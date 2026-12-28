@@ -65,20 +65,6 @@
 
 /* ---------- Prima pagina ---------- */
 
-.satellite {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--text-muted);
-}
-.satellite i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--lime);
-}
 .home .page-header p {
   display: flex;
   flex-wrap: wrap;

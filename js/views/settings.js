@@ -1,4 +1,5 @@
 /** Impostazioni: profilo, salute, scarpe, backup, informazioni. */
+import { GROUP_MARK } from '../data/group.js';
 import { addShoe, health, planTests, refresh, removeShoe, shoeKm } from '../app.js';
 import { APP_VERSION } from '../config.js';
 import { clearTracks } from '../db.js';
@@ -152,7 +153,7 @@ export function openSettings() {
     ${isInstalled() || globalThis.claude ? '' : '<p class="hint">Sull’iPhone: apri Tartan in Safari, tocca Condividi e poi “Aggiungi alla schermata Home”.</p>'}
     <p class="hint">I dati restano su questo telefono e non vengono inviati a nessuno. Fai un backup ogni tanto.</p>
     <p class="hint">Tartan dà indicazioni generali di allenamento: non è un medico e non fa diagnosi.</p>
-    <p class="app-version">TARTAN ${APP_VERSION} · satellite di IRON</p>`);
+    <p class="app-version">TARTAN ${APP_VERSION}<br>${GROUP_MARK}</p>`);
   scrollSheetToTop();
   const actions = {
     profile: () => {

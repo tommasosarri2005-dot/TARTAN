@@ -1,5 +1,6 @@
 /** Le domande iniziali: servono al coach per non andare a caso. Si possono rifare dalle impostazioni. */
 import { buildPlan, planTests, recordResult, refresh, startJourney } from '../app.js';
+import { GROUP_MARK } from '../data/group.js';
 import { ICONS } from '../data/icons.js';
 import { loadDemo } from '../domain/demo.js';
 import { weeksNeeded } from '../domain/plan.js';
@@ -97,7 +98,7 @@ const SCREENS = {
   welcome: () => `<div class="welcome">
       <div class="welcome-logo"><img src="icons/icon-192.png" alt="" width="112" height="112"></div>
       <h1>TARTAN</h1>
-      <span class="satellite"><i></i>satellite di IRON</span>
+      ${GROUP_MARK}
       <p>Ti porta alla mezza maratona: parte da quello che sai fare oggi, scrive le schede settimana per settimana e legge le corse del tuo orologio.</p>
       <div class="welcome-actions">
         <button class="button is-primary" data-next>Inizia</button>

@@ -1,5 +1,6 @@
 /** La prima pagina: cosa fare oggi, la settimana, a che punto sei. */
 import { currentProfile, finishRunWalk, paceContext, strengthWeek } from '../app.js';
+import { GROUP_MARK } from '../data/group.js';
 import { ICONS } from '../data/icons.js';
 import { RACE_RISK_NOTE } from '../domain/adapt.js';
 import { PHASES, weekKm } from '../domain/plan.js';
@@ -27,8 +28,6 @@ import { openRun } from './run.js';
 import { openSession } from './session.js';
 import { openSettings } from './settings.js';
 import { openStrength, strengthRow } from './strength.js';
-
-const satellite = '<span class="satellite"><i></i>satellite di IRON</span>';
 
 const BACKUP_EVERY_MS = 30 * 86_400_000;
 const BACKUP_FROM_RUNS = 5;
@@ -261,7 +260,7 @@ export const homeView = {
         ? `<div class="notice"><div><b>Prima ci conosciamo.</b> ${state.testSessions.length > 1 ? 'Due test, a distanza di qualche giorno: con i risultati costruisco il piano.' : 'Un test di corsa facile: con il risultato costruisco il piano.'}</div></div>`
         : '';
     showPage(`<div class="view home">
-      ${pageHeader('TARTAN', `${satellite}<span>${formatLongDay(now)}</span>`, `<button class="icon-button" data-settings aria-label="Impostazioni">${ICONS.settings}</button>`)}
+      ${pageHeader('TARTAN', `${GROUP_MARK}<span>${formatLongDay(now)}</span>`, `<button class="icon-button" data-settings aria-label="Impostazioni">${ICONS.settings}</button>`)}
       ${notices(now)}
       ${tests}
       ${next ? featured(next, now) : ''}

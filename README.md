@@ -1,6 +1,6 @@
 # Tartan
 
-App per preparare la mezza maratona, satellite di IRON: test iniziali, piano settimana per
+App per preparare la mezza maratona, del gruppo STORMO (con IRON e YOLK): test iniziali, piano settimana per
 settimana, schede dettagliate, forza, piano gara, lettura dei file Garmin e commenti sulle corse.
 
 **App:** https://tommasosarri2005-dot.github.io/TARTAN/

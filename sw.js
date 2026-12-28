@@ -2,7 +2,7 @@
  * Fa funzionare l'app senza rete e la tiene aggiornata. A ogni pubblicazione va aumentato
  * VERSION, qui e in js/config.js; un file nuovo va aggiunto all'elenco (lo controlla `npm test`).
  */
-const VERSION = 2;
+const VERSION = 3;
 const CACHE_NAME = `tartan-v${VERSION}`;
 const PAGE = './index.html';
 
@@ -21,6 +21,7 @@ const FILES = [
   './icons/icon-512.png',
   './js/app.js',
   './js/config.js',
+  './js/data/group.js',
   './js/data/guide.js',
   './js/data/icons.js',
   './js/db.js',
