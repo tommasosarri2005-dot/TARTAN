@@ -1,29 +1,30 @@
 /** La scheda completa di un allenamento. */
-import {
-  findSession,
-  lightenSession,
-  moveSession,
-  paceContext,
-  restoreSession,
-  skipSession,
-} from '../app.js';
-import { ICONS } from '../data/icons.js';
-import { readiness, READINESS_QUESTIONS } from '../domain/adapt.js';
+import { allSessions, findSession, restoreSession, sessionContext, skipSession } from '../app.js';
 import { heartZones, ZONES } from '../domain/fitness.js';
 import { isLong, isQuality } from '../domain/sizing.js';
 import { buildWorkout, STOP_RULE, WORKOUTS } from '../domain/workouts.js';
+import { briefing, needsBriefing } from '../domain/briefing.js';
+import { planContext } from '../domain/context.js';
+import { isRaceDay } from '../domain/reschedule.js';
+import { OUTCOMES } from '../data/outcomes.js';
+import { situationsFor } from '../data/situations.js';
 import { state } from '../state.js';
 import { $, onClick } from '../ui/dom.js';
 import { render } from '../ui/router.js';
-import { closeSheet, openSheet, scrollSheetToTop } from '../ui/sheet.js';
+import { openSheet, scrollSheetToTop } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
-import { daysBetween, today } from '../utils/dates.js';
+import { today } from '../utils/dates.js';
 import { escapeHtml, formatKm, formatLongDay, formatPaceRange } from '../utils/format.js';
+import { openMove } from './agenda.js';
+import { openCheckin } from './checkin.js';
+import { openCoach } from './coach-hub.js';
 import { kindOf, STATUS } from './common.js';
 import { openGarminGuide, watchDetails } from './garmin.js';
 import { openLogRun } from './log-run.js';
 import { openRacePlan } from './raceplan.js';
+import { situationList } from './situations.js';
 import { openRun } from './run.js';
+import { testPreset } from './test-preset.js';
 import { openTestResult } from './test-result.js';
 
 const sheet = () => $('#sheet');
@@ -74,48 +75,101 @@ function watchTip(type) {
   return null;
 }
 
+const button = (attribute, label, style = '') =>
+  `<button class="button ${style}" ${attribute}>${label}</button>`;
+
+/** La gara di prova già corsa, il cui tempo non è ancora servito per i ritmi. */
+const unusedTune = (session) =>
+  session.type === 'tune_race' && session.runId && state.tests.race?.date !== session.date;
+
+function doneActions(session) {
+  const out = [];
+  if (session.type.startsWith('test_') && !session.tested) {
+    out.push(button('data-test', 'Inserisci il risultato', 'is-primary'));
+  }
+  if (unusedTune(session)) {
+    out.push(button('data-tune-result', 'Usa il tempo per i ritmi', 'is-primary'));
+  }
+  if (session.runId) out.push(button(`data-open-run="${session.runId}"`, 'Vedi com’è andata'));
+  return out;
+}
+
+function testActions() {
+  return [
+    button('data-test', 'Inserisci il risultato', 'is-primary'),
+    button('data-move', 'Sposta il test'),
+  ];
+}
+
+function plannedActions(session, now, status) {
+  const out = [];
+  if (status === 'paused') out.push(button('data-coach', 'Aggiorna come stai', 'is-primary'));
+  if (session.date <= now) {
+    out.push(button('data-log', 'Registra la corsa', status === 'paused' ? '' : 'is-primary'));
+  }
+  if (session.light && session.full) out.push(button('data-full', 'Torna alla scheda intera'));
+  if (status !== 'skipped' && !isRaceDay(session)) {
+    out.push(button('data-move', 'Sposta'));
+  }
+  if (status !== 'skipped') out.push(button('data-skip', 'Questa la salto', 'is-danger'));
+  else if (!session.blocked) out.push(button('data-restore', 'Rimetti in programma'));
+  return out;
+}
+
 /** I bottoni in fondo alla scheda, secondo lo stato della seduta. */
 function actions(session, now) {
   const status = session.status || 'todo';
-  const isTest = session.type.startsWith('test_');
-  const result = '<button class="button is-primary" data-test>Inserisci il risultato</button>';
   const out = [];
-  if (session.type === 'race') {
-    out.push('<button class="button is-primary" data-race>Piano gara</button>');
-  }
-  if (status === 'done') {
-    if (isTest && !session.tested) out.push(result);
-    if (session.runId) {
-      out.push(
-        `<button class="button" data-open-run="${session.runId}">Vedi com’è andata</button>`,
-      );
-    }
-  } else if (isTest) {
-    out.push(result, '<button class="button" data-move>Sposta il test</button>');
-  } else {
-    if (session.date <= now) {
-      out.push('<button class="button is-primary" data-log>Registra la corsa</button>');
-    }
-    if (session.light && session.full) {
-      out.push('<button class="button" data-full>Torna alla scheda intera</button>');
-    }
-    out.push(
-      status === 'skipped'
-        ? '<button class="button" data-restore>Rimetti in programma</button>'
-        : '<button class="button is-danger" data-skip>Questa la salto</button>',
-    );
-  }
+  if (session.type === 'race') out.push(button('data-race', 'Piano gara', 'is-primary'));
+  if (status === 'done') out.push(...doneActions(session));
+  else if (session.type.startsWith('test_')) out.push(...testActions());
+  else out.push(...plannedActions(session, now, status));
   return out.length ? `<div class="sheet-actions">${out.join('')}</div>` : '';
 }
 
+/** "Prima di uscire", solo per oggi e domani. */
+function beforeYouGo(session, workout) {
+  if (!needsBriefing(session, today())) return '';
+  const items = briefing({
+    session,
+    workout,
+    profile: state.profile,
+    runs: state.runs,
+    shoes: state.shoes,
+    history: allSessions(),
+    raceDate: state.plan?.raceDate,
+    sweatRate: state.sweatRate,
+    today: today(),
+  });
+  if (!items.length) return '';
+  return `<h4>Prima di uscire</h4>
+    <div class="briefing">${items.map(({ title, text }) => `<div class="card"><b>${escapeHtml(title)}</b><p>${escapeHtml(text)}</p></div>`).join('')}</div>`;
+}
+
+function whereInPlan(session, ctx) {
+  const lines = planContext(state.plan, session, ctx);
+  if (!lines.length) return '';
+  return `<h4>Dove sei nel piano</h4>
+    ${lines.map((line) => `<p class="prose">${escapeHtml(line)}</p>`).join('')}`;
+}
+
+/** Gli avvisi in cima alla scheda: la nota del coach e la correzione di oggi. */
+function notes(session) {
+  const out = [];
+  if (session.note) out.push(escapeHtml(session.note));
+  if (session.adjust?.shift) {
+    out.push(`Ritmi di oggi più lenti di ${session.adjust.shift}″ al km per le condizioni.`);
+  }
+  if (session.adjust?.effort) out.push('Oggi comanda la fatica: il ritmo è solo indicativo.');
+  return out.map((text) => `<div class="warning is-note">${text}</div>`).join('');
+}
+
 function content(session) {
-  const ctx = paceContext();
+  const ctx = sessionContext(session);
   const workout = buildWorkout(session, ctx);
   const info = WORKOUTS[session.type];
   const now = today();
   const status = session.status || 'todo';
-  const isTest = session.type.startsWith('test_');
-  const soon = daysBetween(now, session.date) <= 0 && status === 'todo';
   const heart = heartZones(state.profile);
   const tip = watchTip(session.type);
   return `<div class="session-sheet kind-${kindOf(session.type)}">
@@ -125,12 +179,14 @@ function content(session) {
     <div class="facts">
       <div><b class="numeric">${formatKm(workout.km)}</b><span>km circa</span></div>
       <div><b class="numeric">${workout.minutes}</b><span>minuti</span></div>
-      <div><b>${info.hard ? 'Impegnativa' : 'Leggera'}</b><span>giornata</span></div>
+      <div><b>${info.hard ? 'Dura' : 'Leggera'}</b><span>giornata</span></div>
     </div>
-    ${session.note ? `<div class="warning is-note">${escapeHtml(session.note)}</div>` : ''}
-    ${soon && !isTest ? '<button class="link-row" data-ready>Come stai oggi?<span>30 secondi</span></button>' : ''}
+    ${notes(session)}
+    ${session.date === now && status === 'todo' ? '<button class="link-row" data-ready>Come stai oggi?<span>30 secondi</span></button>' : ''}
+    ${beforeYouGo(session, workout)}
     <h4>A cosa serve</h4>
     <p class="prose">${info.purpose}</p>
+    ${whereInPlan(session, ctx)}
     <h4>La scheda</h4>
     <ol class="steps">${stepList(workout, ctx)}</ol>
     ${heart?.estimated && workout.steps.some((s) => ['facile', 'soglia', 'mezza'].includes(s.zone)) ? '<p class="footnote">* Battiti stimati dall’età: possono sbagliare di 10 o più. Comandano il respiro e la fatica.</p>' : ''}
@@ -138,8 +194,13 @@ function content(session) {
     ${list(info.how)}
     <h4>Errori da evitare</h4>
     ${list(info.mistakes)}
+    <h4>È andata bene se</h4>
+    ${list(OUTCOMES[session.type].good)}
+    <h4>Dopo</h4>
+    ${list(OUTCOMES[session.type].after)}
     <h4>Se oggi non è giornata</h4>
     <p class="prose">${info.reduced}</p>
+    ${status === 'done' ? '' : situationList(situationsFor(session.type))}
     <h4>Sull’orologio</h4>
     ${tip ? `<p class="prose">${tip}</p>` : ''}
     ${session.type === 'race' ? '' : watchDetails(workout, ctx.zones)}
@@ -148,86 +209,23 @@ function content(session) {
   </div>`;
 }
 
-function openReadiness(session) {
-  const answers = {};
-  const questions = READINESS_QUESTIONS.map(
-    (q) =>
-      `<button class="check-row" data-ready-key="${q.key}" aria-pressed="false"><span>${q.text}</span><i>${ICONS.check}</i></button>`,
-  ).join('');
-  openSheet(`<h3>Come stai oggi?</h3>
-    <div class="sheet-subtitle">Tocca solo quello che è vero.</div>
-    <div class="check-list">${questions}</div>
-    <div id="ready-result" aria-live="polite"></div>`);
-  const show = () => {
-    const result = readiness(answers);
-    const canLighten = result.action === 'easier' && !session.light;
-    $('#ready-result').innerHTML =
-      `<div class="verdict tone-${result.action === 'rest' ? 'bad' : result.action === 'easier' ? 'warn' : 'good'}">
-        <b>${result.title}</b><p>${result.text}</p></div>
-      ${canLighten ? '<button class="button is-primary" data-lighten>Usa la versione ridotta</button>' : ''}
-      ${result.action === 'rest' ? '<button class="button is-primary" data-rest>Salto la seduta di oggi</button>' : ''}
-      <button class="button" data-back>Torna alla scheda</button>`;
-    onClick('[data-back]', () => openSession(session.id), sheet());
-    onClick(
-      '[data-lighten]',
-      () => {
-        lightenSession(session.id);
-        render();
-        openSession(session.id);
-        toast('Scheda alleggerita');
-      },
-      sheet(),
-    );
-    onClick(
-      '[data-rest]',
-      () => {
-        skipSession(session.id);
-        render();
-        closeSheet();
-        toast('Riposo segnato');
-      },
-      sheet(),
-    );
-  };
-  onClick(
-    '[data-ready-key]',
-    (button) => {
-      const key = button.dataset.readyKey;
-      answers[key] = !answers[key];
-      button.setAttribute('aria-pressed', String(answers[key]));
-      show();
-    },
-    sheet(),
-  );
-  show();
-  scrollSheetToTop();
-}
-
-function openMoveTest(session) {
-  openSheet(`<h3>Sposta il test</h3>
-    <div class="sheet-subtitle">Lascia almeno due giorni tra un test e l’altro.</div>
-    <input type="date" id="move-date" min="${today()}" value="${session.date}" aria-label="Nuova data">
-    <div class="sheet-actions"><button class="button is-primary" data-save>Sposta</button></div>`);
-  onClick(
-    '[data-save]',
-    () => {
-      const date = $('#move-date').value;
-      if (!date) return;
-      moveSession(session.id, date);
-      render();
-      openSession(session.id);
-    },
-    sheet(),
-  );
-}
-
 export function openSession(id) {
   const session = findSession(id);
   if (!session) return;
   openSheet(content(session));
   scrollSheetToTop();
   const root = sheet();
-  onClick('[data-ready]', () => openReadiness(session), root);
+  onClick('[data-ready]', () => openCheckin(id), root);
+  onClick('[data-coach]', openCoach, root);
+  onClick(
+    '[data-tune-result]',
+    () => {
+      const run = state.runs.find((r) => r.id === session.runId);
+      if (!run) return;
+      openTestResult('race', { preset: testPreset('race', run), date: run.date, runId: run.id });
+    },
+    root,
+  );
   onClick('[data-race]', openRacePlan, root);
   onClick('[data-garmin]', openGarminGuide, root);
   onClick(
@@ -242,7 +240,7 @@ export function openSession(id) {
   );
   onClick('[data-log]', () => openLogRun({ session }), root);
   onClick('[data-test]', () => openTestResult(session.type.replace('test_', '')), root);
-  onClick('[data-move]', () => openMoveTest(session), root);
+  onClick('[data-move]', () => openMove(id), root);
   onClick('[data-open-run]', ({ dataset }) => openRun(dataset.openRun), root);
   const toggle = (skipped) => () => {
     skipSession(id, skipped);

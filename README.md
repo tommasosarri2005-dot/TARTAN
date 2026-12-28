@@ -5,6 +5,22 @@ settimana, schede dettagliate, forza, piano gara, lettura dei file Garmin e comm
 
 **App:** https://tommasosarri2005-dot.github.io/TARTAN/
 
+## Cosa fa il coach
+
+- **Come stai oggi:** sonno, gambe, testa, meteo, fondo, tempo a disposizione e altro. La seduta si
+  accorcia, si alleggerisce o si ferma, e dice perché.
+- **Dolori e malanni:** dice se fermarti, quando sentire un medico e come rientrare a gradini.
+- **Imprevisti:** giorni in cui non puoi correre, gare di prova, sedute saltate o fatte in un altro
+  giorno.
+- **In ogni scheda:** cose da sapere prima di uscire, “se succede…”, quando è andata bene e cosa
+  fare dopo.
+- **Dopo la corsa:** un commento che confronta l’uscita con la seduta e con le corse precedenti.
+- **Chiedi al coach:** quasi 180 domande frequenti con la loro risposta.
+- **Il punto:** “Questa settimana conta”, il bilancio della settimana e il diario delle modifiche.
+
+Il coach è fatto di regole scritte, non di intelligenza artificiale: funziona senza rete e a parità
+di dati risponde sempre allo stesso modo.
+
 ## Metterla sul telefono (iPhone)
 
 1. Apri l’indirizzo in Safari.

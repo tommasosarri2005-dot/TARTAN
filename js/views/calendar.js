@@ -1,6 +1,7 @@
 /** Il mese: cosa è in programma e cosa è stato corso. */
 import { strengthWeek } from '../app.js';
 import { ICONS } from '../data/icons.js';
+import { isBlocked } from '../domain/reschedule.js';
 import { totals } from '../domain/stats.js';
 import { state } from '../state.js';
 import { $, onClick } from '../ui/dom.js';
@@ -14,7 +15,7 @@ import {
   weekdayOf,
   weekStart,
 } from '../utils/dates.js';
-import { formatKm, formatLongDay, monthName } from '../utils/format.js';
+import { escapeHtml, formatKm, formatLongDay, monthName } from '../utils/format.js';
 import { kindOf, pageHeader, runRow, sessionRow } from './common.js';
 import { openLogRun } from './log-run.js';
 import { openRun } from './run.js';
@@ -55,6 +56,7 @@ function cell(date, sessions, runs, now) {
     if (['missed', 'skipped', 'paused'].includes(session.status)) classes.push('is-off');
   }
   if (race) classes.push('is-race');
+  if (isBlocked(date, state.blocks)) classes.push('is-blocked');
   const km = run
     ? formatKm(
         runs.reduce((sum, r) => sum + r.km, 0),
@@ -101,6 +103,13 @@ export const calendarView = {
       ...strength.map((day) => strengthRow(day, { dateLabel: '' })),
       ...dayRuns.map(runRow),
     ].join('');
+    const busy = state.blocks
+      .filter((b) => isBlocked(selected, [b]))
+      .map(
+        (b) =>
+          `<div class="card muted">Giorno occupato: ${escapeHtml(b.reason || 'non puoi correre')}</div>`,
+      )
+      .join('');
     const year = month.slice(0, 4);
     const name = monthName(fromIso(month).getMonth());
 
@@ -117,7 +126,7 @@ export const calendarView = {
         <div class="legend"><span><i class="is-done"></i>corsa</span><span><i class="is-plan"></i>in programma</span><span>${ICONS.flag}gara</span></div>
       </div>
       <div class="section-title">${formatLongDay(selected)}</div>
-      <div class="session-list">${details || '<div class="card muted">Niente in programma e nessuna corsa.</div>'}</div>
+      <div class="session-list">${busy}${details || '<div class="card muted">Niente in programma e nessuna corsa.</div>'}</div>
       ${selected <= now ? `<button class="button add-run" data-add>${ICONS.plus} Aggiungi una corsa</button>` : ''}
     </div>`);
 

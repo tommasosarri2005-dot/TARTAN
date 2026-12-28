@@ -167,6 +167,8 @@ const HR_FRACTIONS = {
 };
 
 export function heartZones(profile) {
+  // Con farmaci che frenano il battito le zone cardiache non dicono più niente.
+  if (profile?.hrMeds) return null;
   const max = maxHeartRate(profile || {});
   if (!max) return null;
   const zones = {};

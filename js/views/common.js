@@ -1,5 +1,5 @@
 /** Pezzi ripetuti in più schermate. */
-import { paceContext } from '../app.js';
+import { paceContext, sessionContext } from '../app.js';
 import { ICONS } from '../data/icons.js';
 import { analyzeRun } from '../domain/coach.js';
 import { weekRecap } from '../domain/recap.js';
@@ -35,7 +35,7 @@ export const STATUS = {
 export const iconFor = (type) => ICONS[WORKOUTS[type].icon];
 
 export function sessionRow(session, { dateLabel = formatDay(session.date) } = {}) {
-  const workout = buildWorkout(session, paceContext());
+  const workout = buildWorkout(session, sessionContext(session));
   const status = session.status || 'todo';
   return `<button class="session-row kind-${kindOf(session.type)} is-${status}" data-session="${session.id}">
     <span class="session-mark">${status === 'done' ? ICONS.check : iconFor(session.type)}</span>
@@ -50,18 +50,20 @@ export function sessionRow(session, { dateLabel = formatDay(session.date) } = {}
   </button>`;
 }
 
-export const reviewOf = (run) =>
-  analyzeRun({
+export function reviewOf(run) {
+  const session =
+    state.plan?.weeks.flatMap((w) => w.sessions).find((s) => s.runId === run.id) ||
+    state.testSessions.find((s) => s.id === run.sessionId) ||
+    null;
+  return analyzeRun({
     run,
     runs: state.runs,
-    session:
-      state.plan?.weeks.flatMap((w) => w.sessions).find((s) => s.runId === run.id) ||
-      state.testSessions.find((s) => s.id === run.sessionId) ||
-      null,
+    session,
     plan: state.plan,
-    ctx: paceContext(),
+    ctx: sessionContext(session),
     profile: state.profile,
   });
+}
 
 export const toneIcon = (tone) =>
   ({ good: ICONS.check, warn: ICONS.alert, bad: ICONS.stop, info: ICONS.info })[tone];

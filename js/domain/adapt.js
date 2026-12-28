@@ -6,6 +6,9 @@
  */
 import { addDays, daysBetween } from '../utils/dates.js';
 import { formatKm } from '../utils/format.js';
+import { contextFor, isSpeed, shorten } from './adjust.js';
+import { lastCheck } from './pain.js';
+import { applyRestriction, restrictionOn, strongest } from './restrictions.js';
 import {
   easyWithin,
   fitLong,
@@ -17,8 +20,8 @@ import {
 } from './sizing.js';
 import { buildWorkout } from './workouts.js';
 
-/** Sedute che il ricalcolo non tocca. */
-const FIXED_TYPES = ['test_easy', 'race', 'runwalk'];
+/** Sedute che il ricalcolo non tocca, se non per dolore o malattia. */
+const FIXED_TYPES = ['test_easy', 'race', 'runwalk', 'tune_race'];
 
 /** Collega le corse registrate alle sedute del piano. */
 export function matchRuns(sessions, runs) {
@@ -34,14 +37,19 @@ export function matchRuns(sessions, runs) {
     if (session && !matches.has(session.id)) assign(session, run);
   }
   const free = () => runs.filter((run) => !used.has(run.id) && run.sessionId !== 'none');
-  for (const session of sessions) {
+  // Se nello stesso giorno ce n'è una saltata e una da fare, la corsa vale per quella da fare.
+  const live = [...sessions].sort(
+    (a, b) => Number(a.status === 'skipped') - Number(b.status === 'skipped'),
+  );
+  for (const session of live) {
     if (matches.has(session.id)) continue;
     const run = free().find((r) => r.date === session.date);
     if (run) assign(session, run);
   }
-  // Fatta il giorno prima o quello dopo: vale se la distanza assomiglia.
+  // Fatta il giorno prima o quello dopo: vale se la distanza assomiglia. Non per quelle che
+  // hai scelto di saltare.
   for (const session of sessions) {
-    if (matches.has(session.id)) continue;
+    if (matches.has(session.id) || (session.status === 'skipped' && !session.blocked)) continue;
     const run = free().find(
       (r) =>
         Math.abs(daysBetween(session.date, r.date)) === 1 &&
@@ -106,18 +114,19 @@ function breakState({ plan, runs, today }) {
   return null;
 }
 
-/** Corsa facile al posto di un lavoro. */
-const asEasy = (minutes, ctx) => easyWithin(minutes, 99, ctx);
-
-/** Lavori veloci e test al massimo: le prime cose da togliere quando qualcosa non va. */
-const isSpeed = (type) => isQuality(type) || type === 'test_cooper';
-
 /** Segna fatta o saltata; `true` se la seduta è ancora da fare. */
 function settle(session, run, today) {
   session.runId = run?.id;
-  if (run || session.tested) session.status = 'done';
-  else if (session.status !== 'skipped') session.status = session.date < today ? 'missed' : 'todo';
-  return !run && !session.tested && session.date >= today;
+  const past = session.date < today;
+  if (run || session.tested) {
+    // L'hai fatta lo stesso: l'avviso di sosta o di giorno occupato non serve più.
+    if (session.blocked || session.status === 'paused') session.note = null;
+    delete session.blocked;
+    session.status = 'done';
+  } else if (session.status !== 'skipped' && !(session.status === 'paused' && past)) {
+    session.status = past ? 'missed' : 'todo';
+  }
+  return !run && !session.tested && !past;
 }
 
 /** Il lungo non supera di oltre il 10% quello che c'è già nelle gambe. */
@@ -130,21 +139,23 @@ function limitLong(next, chain) {
   };
 }
 
-function forPain(next, pain, ctx) {
-  if (pain.grade === 'stop') {
-    return {
-      next,
-      paused: true,
-      note: 'Corsa sospesa: hai segnato un dolore forte o presente anche a riposo. Fatti vedere da un medico o un fisioterapista prima di riprendere.',
-    };
-  }
-  let lighter = next;
-  if (isSpeed(next.type)) lighter = asEasy(30, ctx);
-  else if (isLong(next.type)) lighter = fitLong(next, Math.max(3, floorHalf(next.params.km * 0.7)));
-  return {
-    next: lighter,
+/** Il dolore segnato in una corsa, finché non c'è un aggiornamento più recente. */
+const RUN_PAIN = {
+  stop: {
+    mode: 'norun',
+    note: 'Corsa sospesa: hai segnato un dolore forte o presente anche a riposo. Fatti vedere da un medico o un fisioterapista prima di riprendere.',
+  },
+  careful: {
+    mode: 'nospeed',
+    longFactor: 0.7,
     note: 'Alleggerito per il dolore che hai segnato. Se cambia il tuo modo di correre o non migliora, fermati e fatti controllare.',
-  };
+  },
+};
+
+/** Il limite più severo per quella data, tra dolore, malattia e l'ultima corsa. */
+function limitFor(date, { episodes, pain, today }) {
+  const fromRun = pain && daysBetween(pain.date, date) <= 7 ? RUN_PAIN[pain.grade] : null;
+  return strongest([restrictionOn(date, { episodes, today }), fromRun]);
 }
 
 function forPause(next, pause, ctx) {
@@ -152,7 +163,7 @@ function forPause(next, pause, ctx) {
   if (isLong(next.type)) {
     lighter = fitLong(next, Math.max(3, floorHalf(next.params.km * pause.factor)));
   } else if (isSpeed(next.type)) {
-    lighter = asEasy(30, ctx);
+    lighter = easyWithin(30, 99, ctx);
   } else if (next.params.min) {
     const min = Math.max(20, Math.round((next.params.min * pause.factor) / 5) * 5);
     lighter = { type: next.type, params: { ...next.params, min } };
@@ -164,18 +175,27 @@ function forPause(next, pause, ctx) {
 }
 
 /** Cosa cambia in una seduta ancora da fare, e perché. */
-function correct(session, { chain, pain, pause, missedRecently, ctx, today }) {
+function correct(session, state) {
+  const { chain, pause, missedRecently, ctx, today } = state;
   let next = { type: session.planned.type, params: { ...session.planned.params } };
-  let note = session.light ? 'Versione ridotta, scelta da te.' : null;
-  if (FIXED_TYPES.includes(next.type)) return { next, note };
-  if (isLong(next.type)) {
+  let note = session.light ? session.lightNote || 'Versione ridotta, scelta da te.' : null;
+  const fixed = FIXED_TYPES.includes(next.type);
+  if (!fixed && isLong(next.type)) {
     const limited = limitLong(next, chain);
     next = limited.next;
     note = limited.note || note;
   }
-  if (pain && pain.grade !== 'watch' && daysBetween(pain.date, session.date) <= 7) {
-    return forPain(next, pain, ctx);
+  const restriction = limitFor(session.date, state);
+  if (restriction) {
+    const planned = { ...next, km: buildWorkout(next, ctx).km };
+    const limited = applyRestriction(planned, restriction, ctx);
+    return {
+      next: { type: limited.next.type, params: limited.next.params },
+      note: limited.note || note,
+      paused: limited.paused,
+    };
   }
+  if (fixed) return { next, note };
   if (pause && session.date <= pause.until) return forPause(next, pause, ctx);
   if (daysBetween(today, session.date) <= 7 && missedRecently >= 2 && isQuality(next.type)) {
     return {
@@ -197,7 +217,7 @@ function capped(next, limit, ctx) {
 }
 
 function apply(session, { next, note, paused }, ctx) {
-  const built = buildWorkout(next, ctx);
+  const built = buildWorkout(next, contextFor(session, ctx));
   Object.assign(session, next, { note, km: built.km, min: built.minutes });
   if (paused && session.status === 'todo') session.status = 'paused';
 }
@@ -220,7 +240,8 @@ function adaptWeek(week, matches, state) {
       continue;
     }
     const change = correct(session, { ...state, chain });
-    if (isLong(change.next.type) && !change.paused) {
+    // Un lungo saltato o sospeso non è nelle gambe: non fa da base a quelli dopo.
+    if (isLong(change.next.type) && !change.paused && session.status !== 'skipped') {
       weekLong = change.next.params.km;
       chain = Math.max(chain, weekLong);
     }
@@ -234,15 +255,39 @@ function adaptWeek(week, matches, state) {
 
 /**
  * @param {object} plan piano generato (viene modificato)
- * @param {object} data `runs`, `today`, `ctx` (ritmi)
+ * @param {object} data `runs`, `today`, `ctx` (ritmi), `episodes` (dolori e malattie)
  * @returns {string[]} le novità da raccontare
  */
-export function adaptPlan(plan, { runs, today, ctx }) {
-  if (plan.kind !== 'half') return markPast(plan, runs, today);
+export function adaptPlan(plan, { runs, today, ctx, episodes = [] }) {
+  if (plan.kind !== 'half') return markPast(plan, { runs, today, episodes });
   const sessions = plan.weeks.flatMap((week) => week.sessions);
-  const { matches } = matchRuns(sessions, runs);
+  const data = { sessions, runs, today, ctx, episodes };
+  // Una corsa del giorno prima vale se la distanza assomiglia: dopo aver adattato le distanze
+  // si ricontrolla, così il risultato non cambia alla riapertura dell'app.
+  let { matches } = matchRuns(sessions, runs);
+  let reasons = adaptWith(plan, matches, data);
+  for (let pass = 0; pass < 3; pass++) {
+    const again = matchRuns(sessions, runs).matches;
+    if (sameMatches(matches, again)) break;
+    matches = again;
+    reasons = adaptWith(plan, matches, data);
+  }
+
+  return announce(plan, reasons, today);
+}
+
+const sameMatches = (a, b) =>
+  a.size === b.size && [...a].every(([id, run]) => b.get(id)?.id === run.id);
+
+/** Un giro di correzioni con le corse già collegate; restituisce le novità da raccontare. */
+function adaptWith(plan, matches, { sessions, runs, today, ctx, episodes }) {
   const missedRecently = sessions.filter(
-    (s) => s.date < today && daysBetween(s.date, today) <= 7 && !matches.has(s.id) && !s.tested,
+    (s) =>
+      s.date < today &&
+      daysBetween(s.date, today) <= 7 &&
+      !matches.has(s.id) &&
+      !s.tested &&
+      !s.blocked,
   ).length;
 
   const logged = longestIn(runs, addDays(today, -30), today);
@@ -251,7 +296,8 @@ export function adaptPlan(plan, { runs, today, ctx }) {
     today,
     ctx,
     missedRecently,
-    pain: activePain(runs, today),
+    episodes,
+    pain: unansweredPain(runs, today, episodes),
     pause: breakState({ plan, runs, today }),
     // La "catena" del lungo: ogni passo parte da quello che c'è già nelle gambe.
     chain: Math.max(logged, fresh ? plan.baselineKm : 0) || plan.baselineKm * 0.7,
@@ -264,101 +310,59 @@ export function adaptPlan(plan, { runs, today, ctx }) {
     state.chain = chain;
     notes.forEach((note) => reasons.add(note));
   }
-
-  return announce(plan, reasons, today);
+  return reasons;
 }
 
-/** Per l'avvio corsa e cammino basta segnare fatte e saltate. */
-function markPast(plan, runs, today) {
+/** Il dolore di una corsa conta finché non è stato aggiornato con un controllo. */
+function unansweredPain(runs, today, episodes) {
+  const pain = activePain(runs, today);
+  const answered = episodes.some((e) => e.kind === 'pain' && lastCheck(e).date >= pain?.date);
+  return pain && !answered ? pain : null;
+}
+
+/** Per l'avvio corsa e cammino bastano fatte, saltate e le soste per dolore o malattia. */
+function markPast(plan, { runs, today, episodes }) {
   const sessions = plan.weeks.flatMap((week) => week.sessions);
   const { matches } = matchRuns(sessions, runs);
+  const pain = unansweredPain(runs, today, episodes);
   for (const session of sessions) {
-    const run = matches.get(session.id);
-    session.runId = run?.id;
-    if (run) {
-      session.status = 'done';
-    } else if (session.status !== 'skipped') {
-      session.status = session.date < today ? 'missed' : 'todo';
-    }
+    if (!settle(session, matches.get(session.id), today)) continue;
+    const limit = limitFor(session.date, { episodes, pain, today });
+    const stop = limit && limit.mode !== 'nospeed';
+    if (stop && session.status === 'todo') session.status = 'paused';
+    session.note = stop ? limit.note : null;
   }
   return [];
 }
 
-/* ---------- Com'è la giornata ---------- */
+/* ---------- La scelta di oggi ---------- */
 
-export const READINESS_QUESTIONS = [
-  { key: 'sleep', text: 'Ho dormito poco o male' },
-  { key: 'tired', text: 'Sono più stanco del solito' },
-  { key: 'sore', text: 'Ho le gambe ancora dure' },
-  { key: 'cold', text: 'Ho un raffreddore leggero (solo naso e gola)' },
-  { key: 'fever', text: 'Ho febbre, tosse di petto o sto male' },
-  { key: 'pain', text: 'Ho un dolore che sento già camminando' },
-];
+const CHOSEN_NOTE = 'Versione ridotta, scelta da te.';
 
-/** Decide se fare la seduta com'è, alleggerirla o riposare. */
-export function readiness(answers) {
-  if (answers.fever) {
-    return {
-      action: 'rest',
-      title: 'Oggi riposo',
-      text: 'Con febbre o sintomi di petto non si corre. Riprendi quando stai bene da almeno un giorno intero, ripartendo facile.',
-    };
-  }
-  if (answers.pain) {
-    return {
-      action: 'rest',
-      title: 'Oggi non correre',
-      text: 'Un dolore che senti già camminando non si allena. Se resta più di qualche giorno, o è su un punto preciso dell’osso, fatti vedere.',
-    };
-  }
-  const load = ['sleep', 'tired', 'sore', 'cold'].filter((key) => answers[key]).length;
-  if (load >= 2) {
-    return {
-      action: 'easier',
-      title: 'Meglio alleggerire',
-      text: 'Oggi fai la versione ridotta: conta di più arrivare bene a domani che spuntare la casella.',
-    };
-  }
-  if (load === 1) {
-    return {
-      action: 'ok',
-      title: 'Si può fare',
-      text: 'Parti tranquillo e dopo 10 minuti decidi: se va peggio, passa alla versione ridotta.',
-    };
-  }
-  return {
-    action: 'ok',
-    title: 'Via libera',
-    text: 'Nessun segnale contrario: fai la scheda come è scritta.',
-  };
-}
-
-/** La versione leggera di una seduta di oggi. */
-export function easierVersion(session, ctx) {
-  if (isSpeed(session.type)) return easyWithin(30, Math.max(3.5, session.km), ctx);
-  if (isLong(session.type)) {
-    return fitLong(session, Math.max(3, floorHalf(session.params.km * 0.67)));
-  }
-  if (session.params.min) {
-    return easyWithin(Math.max(20, Math.round((session.params.min * 0.66) / 5) * 5), 99, ctx);
-  }
-  return { type: session.type, params: session.params };
-}
-
-export function lightenToday(session, ctx) {
-  const next = easierVersion(session, ctx);
-  const built = buildWorkout(next, ctx);
+/**
+ * Sostituisce la seduta di oggi con una versione scelta da te, ricordando com'era.
+ * @param {{type: string, params: object}} next la versione nuova
+ * @param {object} extra `note` e `adjust` (ritmi spostati, corsa a sensazione, consigli)
+ */
+export function changeToday(session, next, ctx, { note = CHOSEN_NOTE, adjust = null } = {}) {
   const full = session.light ? session.full : session.planned;
-  Object.assign(session, next, {
+  const planned = { type: next.type, params: next.params };
+  const built = buildWorkout(planned, contextFor({ adjust }, ctx));
+  Object.assign(session, planned, {
     km: built.km,
     min: built.minutes,
-    note: 'Versione ridotta, scelta da te.',
+    note,
+    lightNote: note,
+    adjust,
     // La scelta di oggi non va cancellata dal ricalcolo.
-    planned: next,
+    planned,
     full,
     light: true,
   });
 }
+
+export const lightenToday = (session, ctx) =>
+  changeToday(session, shorten(session, 0.67, ctx), ctx);
 
 /** Ci ho ripensato: torna la seduta intera. */
 export function restoreFull(session, ctx) {
@@ -375,4 +379,6 @@ export function restoreFull(session, ctx) {
   });
   delete session.full;
   delete session.light;
+  delete session.lightNote;
+  delete session.adjust;
 }

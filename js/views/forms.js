@@ -4,6 +4,13 @@ import { state } from '../state.js';
 import { $, $$, markActive, onClick } from '../ui/dom.js';
 import { escapeHtml } from '../utils/format.js';
 
+/** Le condizioni che cambiano il giudizio su una corsa. */
+const CONDITIONS = [
+  ['hot', 'Caldo'],
+  ['trail', 'Salite o sterrato'],
+  ['treadmill', 'Tapis roulant'],
+];
+
 const PAIN_LEVELS = [
   { value: 0, label: 'Nessuno' },
   { value: 2, label: '1–3' },
@@ -20,7 +27,7 @@ export const textInput = (
 ) =>
   `<input id="${id}" type="${type}" inputmode="${mode}" autocomplete="off" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(value)}">`;
 
-export function feelingFields({ rpe = null, pain = null } = {}) {
+export function feelingFields({ rpe = null, pain = null, conditions = [] } = {}) {
   const level = pain?.level ?? 0;
   const chosen = level >= 6 ? 7 : level >= 4 ? 4 : level > 0 ? 2 : 0;
   const rpeButtons = Array.from(
@@ -34,7 +41,12 @@ export function feelingFields({ rpe = null, pain = null } = {}) {
   ).join('');
   const check = (id, checked, text) =>
     `<button type="button" class="check-row" id="${id}" aria-pressed="${Boolean(checked)}"><span>${text}</span><i>${ICONS.check}</i></button>`;
+  const conditionButtons = CONDITIONS.map(([id, label]) => {
+    const on = conditions.includes(id);
+    return `<button type="button" class="chip ${on ? 'is-active' : ''}" data-condition="${id}" aria-pressed="${on}">${label}</button>`;
+  }).join('');
   return `
+    ${field('Com’era (facoltativo)', `<div class="chips is-choice">${conditionButtons}</div>`)}
     ${field('Quanta fatica, da 1 a 10', `<div class="scale">${rpeButtons}</div><p class="hint">3 = facile, parli bene · 6 = impegnativa · 9 = quasi al limite</p>`)}
     ${field('Dolore', `<div class="segmented">${painButtons}</div>`)}
     <div id="pain-details" ${chosen ? '' : 'hidden'}>
@@ -48,6 +60,18 @@ export function feelingFields({ rpe = null, pain = null } = {}) {
 export function bindFeeling(root, initial = {}) {
   let rpe = initial.rpe ?? null;
   let level = null;
+  const conditions = new Set(initial.conditions || []);
+  onClick(
+    '[data-condition]',
+    (button) => {
+      const id = button.dataset.condition;
+      if (conditions.has(id)) conditions.delete(id);
+      else conditions.add(id);
+      button.classList.toggle('is-active', conditions.has(id));
+      button.setAttribute('aria-pressed', String(conditions.has(id)));
+    },
+    root,
+  );
   onClick(
     '[data-rpe]',
     ({ dataset }) => {
@@ -77,6 +101,7 @@ export function bindFeeling(root, initial = {}) {
     const chosen = level ?? initial.pain?.level ?? 0;
     return {
       rpe,
+      conditions: [...conditions],
       pain: chosen
         ? {
             level: chosen,

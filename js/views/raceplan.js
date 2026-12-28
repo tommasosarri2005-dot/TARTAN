@@ -16,6 +16,7 @@ import { $, onClick } from '../ui/dom.js';
 import { openSheet, scrollSheetToTop } from '../ui/sheet.js';
 import { formatDate, formatDuration, formatKm, formatPace, parseDecimal } from '../utils/format.js';
 import { field, textInput } from './forms.js';
+import { openAsk } from './ask.js';
 
 const sheet = () => $('#sheet');
 
@@ -155,6 +156,8 @@ function content() {
     <h4>Prima del via</h4>
     <p class="prose">10 minuti di corsetta e 2–3 allunghi. Se conti di metterci più di due ore ne bastano 5: i primi chilometri fanno da riscaldamento.</p>
     ${checklist(date)}
+    <h4>Se qualcosa va storto</h4>
+    <button class="link-row" data-ask>Muro, partenza forte, ritiro<span>chiedi al coach</span></button>
     <p class="footnote">Sono indicazioni generali. Se quel giorno hai febbre, dolore o non ti senti bene, non partire.</p>
   </div>`;
 }
@@ -205,6 +208,7 @@ function show() {
     sheet(),
   );
   onClick('[data-sweat]', computeSweat, sheet());
+  onClick('[data-ask]', () => openAsk({ category: 'race' }), sheet());
   onClick(
     '[data-use-goal]',
     ({ dataset }) => {

@@ -10,6 +10,7 @@ import {
 import { GUIDE } from '../data/guide.js';
 import { ICONS } from '../data/icons.js';
 import { heartZones, ZONES } from '../domain/fitness.js';
+import { weekFocus } from '../domain/focus.js';
 import { PHASES, weekKm } from '../domain/plan.js';
 import { STRENGTH_RULES, STRENGTH_STAGES } from '../domain/strength.js';
 import { buildWorkout, STOP_RULE, WORKOUTS } from '../domain/workouts.js';
@@ -95,8 +96,16 @@ function weekCard(week, now, total) {
       <span class="week-dots">${dots}</span>
       <span class="week-chevron">${ICONS.chevron}</span>
     </button>
-    ${isOpen ? `<div class="session-list">${week.sessions.map((s) => sessionRow(s)).join('')}</div>` : ''}
+    ${isOpen ? `${past ? '' : weekTips(week, now)}<div class="session-list">${week.sessions.map((s) => sessionRow(s)).join('')}</div>` : ''}
   </div>`;
+}
+
+/** Che cosa conta in quella settimana. */
+function weekTips(week, now) {
+  const from = week.start > now ? week.start : now;
+  const tips = weekFocus({ week, raceDate: state.plan.raceDate, today: from });
+  if (!tips.length) return '';
+  return `<ul class="bullets week-tips">${tips.map((tip) => `<li>${tip}</li>`).join('')}</ul>`;
 }
 
 function planSection(now) {

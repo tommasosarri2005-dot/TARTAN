@@ -99,6 +99,59 @@ function painPoint({ runs }) {
   );
 }
 
+/** Le corse facili in programma costate troppo. */
+function effortPoint({ runs, sessions }) {
+  const easyRuns = new Set(sessions.filter((s) => EASY_TYPES.includes(s.type)).map((s) => s.runId));
+  const tired = runs.filter((run) => easyRuns.has(run.id) && run.rpe >= 6);
+  if (tired.length < 2) return null;
+  return point(
+    68,
+    'warn',
+    'Le corse facili ti sono costate',
+    'Quando il facile pesa, di solito il recupero non sta tenendo il passo.',
+    'Rallenta, guarda il sonno e, se continua, prendi un giorno in più di riposo.',
+  );
+}
+
+/** Il lavoro che conta, fatto: va detto. */
+function doneKeyPoint({ sessions }) {
+  const long = sessions.find((s) => isLong(s.type) && s.status === 'done');
+  if (!long) return null;
+  return point(
+    40,
+    'good',
+    `Lungo fatto: ${formatKm(long.km)} km previsti`,
+    'È il mattone più importante della settimana.',
+    'Tieni leggeri i due giorni dopo un lungo.',
+  );
+}
+
+function noRestPoint({ runs }) {
+  const days = new Set(runs.map((run) => run.date)).size;
+  if (days < 6) return null;
+  return point(
+    72,
+    'warn',
+    `${days} giorni di corsa su 7`,
+    'Il corpo si rinforza nei giorni di riposo, non mentre corri.',
+    'Lascia almeno uno o due giorni senza corsa.',
+  );
+}
+
+function easyOkPoint({ runs, sessions, zones }) {
+  const easy = zones?.facile;
+  const easyRuns = new Set(sessions.filter((s) => EASY_TYPES.includes(s.type)).map((s) => s.runId));
+  const mine = runs.filter((run) => easyRuns.has(run.id));
+  if (!easy || mine.length < 2 || mine.some((run) => run.sec / run.km < easy[0] - 10)) return null;
+  return point(
+    30,
+    'good',
+    'I giorni facili sono stati facili',
+    'È la cosa che più spesso si sbaglia, e tu l’hai fatta bene.',
+    'Continua così.',
+  );
+}
+
 const NOTHING = point(
   80,
   'info',
@@ -134,12 +187,22 @@ export function weekRecap({ plan, runs, monday, zones }) {
     completed: sessions.filter((s) => s.status === 'done').length,
   };
   const found = inWeek.length
-    ? [painPoint, volumePoint, completionPoint, longPoint, pacePoint].map((build) => build(data))
+    ? [
+        painPoint,
+        volumePoint,
+        noRestPoint,
+        effortPoint,
+        completionPoint,
+        longPoint,
+        pacePoint,
+        doneKeyPoint,
+        easyOkPoint,
+      ].map((build) => build(data))
     : [NOTHING];
   const points = found
     .filter(Boolean)
     .sort((a, b) => b.priority - a.priority)
-    .slice(0, 3);
+    .slice(0, 4);
   return {
     tone: toneOf(points),
     verdict: `${formatKm(data.km)} km su ${formatKm(data.target, 0)} previsti`,

@@ -1,12 +1,15 @@
 /** La seduta di forza: riga nella settimana e scheda con gli esercizi. */
+import { openPain } from '../actions/health.js';
 import { findStrengthDay, health, toggleStrength } from '../app.js';
 import { ICONS } from '../data/icons.js';
+import { STRENGTH_SITUATIONS } from '../data/situations.js';
 import { STRENGTH_RULES, strengthSession } from '../domain/strength.js';
 import { save, state } from '../state.js';
 import { $, onClick } from '../ui/dom.js';
 import { render } from '../ui/router.js';
 import { openSheet, scrollSheetToTop } from '../ui/sheet.js';
 import { toast } from '../ui/toast.js';
+import { situationList } from './situations.js';
 import { formatDay, formatLongDay } from '../utils/format.js';
 
 const sheet = () => $('#sheet');
@@ -14,6 +17,7 @@ const sheet = () => $('#sheet');
 const options = () => ({
   place: state.set.strengthPlace === 'home' ? 'home' : 'gym',
   gentle: health().blockHard,
+  noJumps: openPain().some((episode) => !episode.closed),
 });
 
 export function strengthRow(day, { dateLabel = formatDay(day.date) } = {}) {
@@ -58,6 +62,7 @@ export function openStrength(date) {
       )
       .join('')}</ul>
     <ul class="bullets">${STRENGTH_RULES.map((rule) => `<li>${rule}</li>`).join('')}</ul>
+    ${situationList(STRENGTH_SITUATIONS)}
     ${current.place === 'home' && !current.gentle && !day.addon ? '<p class="footnote">A casa è molto meglio di niente, ma il guadagno sulla corsa si vede soprattutto con carichi veri.</p>' : ''}
     <div class="sheet-actions">
       <button class="button ${done ? '' : 'is-primary'}" data-done>${done ? 'Segna come non fatta' : 'Fatta'}</button>

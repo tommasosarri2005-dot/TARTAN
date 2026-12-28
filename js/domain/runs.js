@@ -4,7 +4,7 @@
 const RANK = { manual: 0, csv: 1, gpx: 2, tcx: 2, fit: 3 };
 
 const SAME_START_MS = 120_000;
-const PERSONAL = ['rpe', 'shoeId', 'notes', 'sessionId', 'test'];
+const PERSONAL = ['rpe', 'shoeId', 'notes', 'sessionId', 'test', 'conditions'];
 
 const within = (a, b, share) => Math.abs(a - b) <= Math.max(a, b) * share;
 

@@ -4,50 +4,69 @@
  * Regole chiare sui numeri registrati. Non fa diagnosi, e quando un dato manca lo dice
  * invece di indovinare.
  */
+import { guessArea } from '../data/body.js';
 import { addDays, weekStart } from '../utils/dates.js';
 import { formatKm, formatPace, formatPaceRange } from '../utils/format.js';
+import { shiftZones } from './adjust.js';
 import { heartZones } from './fitness.js';
+import { insightPoints, looksWrong, oddDataPoint, point } from './insights.js';
+import { assessPain } from './pain.js';
 import { isLong, isQuality } from './sizing.js';
 import { WORKOUTS } from './workouts.js';
 
 const paceOf = (run) => run.sec / run.km;
+/** Più di così diventa un elenco che nessuno legge. */
+const MAX_POINTS = 5;
 const EASY_TYPES = ['easy', 'strides', 'long', 'shakeout', 'test_easy'];
 
-const point = (priority, tone, what, why, todo) => ({ priority, tone, what, why, todo });
+const PAIN_ADVICE = {
+  urgent: {
+    priority: 100,
+    tone: 'bad',
+    why: 'Sono segnali che non si aspetta di vedere come vanno.',
+    todo: 'Non correre e fatti vedere oggi stesso. Il piano è sospeso.',
+  },
+  doctor: {
+    priority: 100,
+    tone: 'bad',
+    why: 'Con questi segnali correrci sopra può trasformarlo in uno stop di mesi.',
+    todo: 'Niente corsa finché un medico o un fisioterapista non l’ha visto. Il piano è sospeso.',
+  },
+  stop: {
+    priority: 100,
+    tone: 'bad',
+    why: 'Un dolore così forte, o che cambia il modo di correre, non è la normale fatica.',
+    todo: 'Fermati qualche giorno. Aggiorna come va dalla prima pagina: preparo io il rientro.',
+  },
+  reduce: {
+    priority: 90,
+    tone: 'warn',
+    why: 'Da qui in su si comincia a compensare e si rischia un secondo problema.',
+    todo: 'Niente lavori veloci e uscite più corte: l’ho già tolto dal piano. Se non migliora, fatti controllare.',
+  },
+  watch: {
+    priority: 40,
+    tone: 'info',
+    why: 'Un fastidio lieve che sparisce entro il mattino dopo di solito è tollerabile. Sulle ossa invece non si tratta.',
+    todo: 'Controlla domattina: se è più forte di oggi, segnalalo di nuovo con il voto aggiornato.',
+  },
+};
 
 function painPoints({ run }) {
   const pain = run.pain;
   if (!pain?.level) return [];
   const where = pain.where ? ` (${pain.where.toLowerCase()})` : '';
-  if (pain.level >= 6 || pain.rest) {
-    return [
-      point(
-        100,
-        'bad',
-        `Dolore ${pain.level}/10${where}`,
-        'Un dolore così forte, o che resta anche da fermo, non è la normale fatica: correrci sopra può trasformarlo in uno stop di mesi.',
-        'Non correre e fatti vedere da un medico o un fisioterapista. Il piano resta sospeso per una settimana.',
-      ),
-    ];
-  }
-  if (pain.level >= 4 || pain.gait) {
-    return [
-      point(
-        90,
-        'warn',
-        `Dolore ${pain.level}/10${where}`,
-        'Da qui in su, o se cambia il modo di correre, il corpo sta compensando e si rischia un secondo problema.',
-        'Per una settimana niente lavori veloci e lungo più corto: l’ho già tolto dal piano. Se non migliora, fatti controllare.',
-      ),
-    ];
-  }
+  const area = pain.area || guessArea(pain.where);
+  const { grade, reasons } = assessPain({ ...pain, area });
+  const advice = PAIN_ADVICE[grade];
+  const name = advice.tone === 'info' ? 'Fastidio' : 'Dolore';
   return [
     point(
-      40,
-      'info',
-      `Fastidio ${pain.level}/10${where}`,
-      'Un fastidio lieve che sparisce entro il mattino dopo di solito è tollerabile. Sulle ossa invece non si tratta.',
-      'Controlla domattina: se è più forte di oggi, segnalo di nuovo con il voto aggiornato.',
+      advice.priority,
+      advice.tone,
+      `${name} ${pain.level}/10${where}`,
+      reasons[0] || advice.why,
+      advice.todo,
     ),
   ];
 }
@@ -70,6 +89,11 @@ function jumpPoint({ run, runs, plan }) {
     ),
   ];
 }
+
+/** Salite, sterrato e tapis spiegano un ritmo lento: non va segnalato. */
+const explained = (run) =>
+  run.conditions?.some((c) => c === 'trail' || c === 'treadmill') ||
+  (run.ascent != null && run.ascent / run.km >= 15);
 
 function easyPoints({ run, session, ctx, profile }) {
   const out = [];
@@ -96,7 +120,7 @@ function easyPoints({ run, session, ctx, profile }) {
               'Fai il prossimo lavoro impegnativo solo se ti senti recuperato.',
             ),
       );
-    } else if (pace > zone[1] + 30 && session?.type !== 'shakeout') {
+    } else if (pace > zone[1] + 30 && session?.type !== 'shakeout' && !explained(run)) {
       out.push(
         point(
           20,
@@ -394,12 +418,29 @@ function missingPoints({ run }) {
   return out;
 }
 
+const tunePoint = ({ run }) =>
+  point(
+    70,
+    'good',
+    `Gara di prova: ${formatKm(run.km, 2)} km a ${formatPace(paceOf(run))}`,
+    'Vale come un test al massimo, se l’hai corsa tutta.',
+    'Segnala come gara nella scheda della seduta e aggiorno i ritmi. Poi due giorni facili.',
+  );
+
+const HOT_SHIFT = 15;
+
+/** Col caldo il ritmo giusto è più lento: il giudizio ne tiene conto. */
+const judged = (ctx, run, session) =>
+  run.conditions?.includes('hot') && !session?.adjust?.shift ? shiftZones(ctx, HOT_SHIFT) : ctx;
+
 /** I commenti che dipendono da che cosa doveva essere quella corsa. */
 function sessionPoints(input) {
   if (input.run.test) return testPoints(input);
   const type = input.session?.type;
+  const easy = !type || EASY_TYPES.includes(type);
   const out = [];
-  if (!type || EASY_TYPES.includes(type)) out.push(...easyPoints(input));
+  if (easy) out.push(...easyPoints(input));
+  if (type === 'tune_race') out.push(tunePoint(input));
   if (type && isLong(type)) out.push(...longPoints(input));
   if (type && isQuality(type)) out.push(...qualityPoints(input));
   return out;
@@ -424,18 +465,22 @@ function titleOf(run, session) {
 export function analyzeRun({ run, runs, session = null, plan = null, ctx, profile }) {
   // Una prova si giudica da prova, anche se quel giorno non era in programma.
   const planned = run.test ? null : session;
-  const input = { run, runs, session: planned, plan, ctx, profile };
-  const hardByDesign = run.test || planned?.type === 'race' || planned?.type === 'test_cooper';
-  const points = [
-    ...painPoints(input),
-    ...volumePoint(input),
-    ...(hardByDesign ? [] : jumpPoint(input)),
-    ...sessionPoints(input),
-    ...shortPoint(input),
-    ...missingPoints(input),
-  ]
-    .sort((a, b) => b.priority - a.priority)
-    .slice(0, 4);
+  const input = { run, runs, session: planned, plan, ctx: judged(ctx, run, planned), profile };
+  const hardByDesign = run.test || ['race', 'test_cooper', 'tune_race'].includes(planned?.type);
+  const easy = !hardByDesign && (!planned || EASY_TYPES.includes(planned.type));
+  // Con dati impossibili i confronti su ritmo e distanza direbbero sciocchezze.
+  const found = looksWrong(run)
+    ? [...painPoints(input), oddDataPoint(input)]
+    : [
+        ...painPoints(input),
+        ...volumePoint(input),
+        ...(hardByDesign ? [] : jumpPoint(input)),
+        ...sessionPoints(input),
+        ...insightPoints({ ...input, easy }),
+        ...shortPoint(input),
+        ...missingPoints(input),
+      ];
+  const points = found.sort((a, b) => b.priority - a.priority).slice(0, MAX_POINTS);
   const tone = overallTone(points);
   return { tone, verdict: VERDICTS[tone], title: titleOf(run, planned), points };
 }

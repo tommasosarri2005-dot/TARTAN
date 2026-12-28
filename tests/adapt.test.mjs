@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { activePain, adaptPlan, lightenToday, matchRuns, readiness } from '../js/domain/adapt.js';
+import { activePain, adaptPlan, lightenToday, matchRuns } from '../js/domain/adapt.js';
 import { analyzeRun } from '../js/domain/coach.js';
 import { fitnessIndex, trainingPaces } from '../js/domain/fitness.js';
 import { generatePlan } from '../js/domain/plan.js';
@@ -108,13 +108,6 @@ test('la corsa del giorno dopo vale per la seduta se la distanza è simile', () 
   const { matches } = matchRuns(sessions, [{ id: 'r', date: '2027-02-03', km: 8.3 }]);
   assert.equal(matches.get('s').id, 'r');
   assert.equal(matchRuns(sessions, [{ id: 'r', date: '2027-02-03', km: 3 }]).matches.size, 0);
-});
-
-test('com’è la giornata: febbre e dolore fermano, due segnali alleggeriscono', () => {
-  assert.equal(readiness({ fever: true }).action, 'rest');
-  assert.equal(readiness({ pain: true }).action, 'rest');
-  assert.equal(readiness({ sleep: true, tired: true }).action, 'easier');
-  assert.equal(readiness({}).action, 'ok');
 });
 
 test('la versione ridotta resta dopo il ricalcolo', () => {

@@ -19,6 +19,7 @@ import {
 } from '../utils/format.js';
 import { bindFeeling, feelingFields, field, readShoe, shoeField, textInput } from './forms.js';
 import { openGarminGuide } from './garmin.js';
+import { offerPainFollowUp } from './pain.js';
 import { openRun } from './run.js';
 import { couldBeTest, testPreset } from './test-preset.js';
 import { openTestResult } from './test-result.js';
@@ -64,14 +65,45 @@ function offerTest(run, session) {
   });
 }
 
+/** La corsa era la gara di prova in programma e il suo tempo non è ancora servito? */
+const wasTune = (run) =>
+  run.date !== state.tests.race?.date &&
+  allSessions().some((s) => s.type === 'tune_race' && s.runId === run.id);
+
+function offerTune(run) {
+  askSheet({
+    title: 'Era la gara di prova?',
+    text: 'Se l’hai corsa al massimo, uso questo tempo per aggiornare i ritmi.',
+    actions: [
+      {
+        label: 'Sì, aggiorna i ritmi',
+        style: 'is-primary',
+        onClick: () =>
+          openTestResult('race', {
+            preset: testPreset('race', run),
+            date: run.date,
+            runId: run.id,
+          }),
+      },
+      { label: 'No', onClick: () => openRun(run.id) },
+    ],
+  });
+}
+
+/** Che cosa mostrare dopo aver salvato una sola corsa: prima le domande che contano. */
+function followUp(run) {
+  const test = run.test ? null : pendingTestFor(run);
+  if (test) offerTest(run, test);
+  else if (offerPainFollowUp(run, () => openRun(run.id))) return;
+  else if (wasTune(run)) offerTune(run);
+  else openRun(run.id);
+}
+
 async function saveAndShow(items) {
   const { added, updated, duplicates } = await addRuns(items);
   render();
   const touched = [...added, ...updated];
-  const single = touched.length === 1 ? touched[0] : null;
-  const test = single && !single.test ? pendingTestFor(single) : null;
-  if (test) offerTest(single, test);
-  else if (single) openRun(single.id);
+  if (touched.length === 1) followUp(touched[0]);
   else closeSheet();
   if (!touched.length) {
     toast(duplicates ? 'Corsa già presente' : 'Niente da salvare');

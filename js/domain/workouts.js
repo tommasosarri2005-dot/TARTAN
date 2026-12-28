@@ -466,6 +466,40 @@ export const WORKOUTS = {
     }),
   },
 
+  tune_race: {
+    name: 'Gara di prova',
+    hard: true,
+    icon: 'flag',
+    purpose:
+      'Una gara più corta lungo la strada: ti fa provare la partenza, la folla e la colazione, e il risultato aggiorna i ritmi di tutte le schede.',
+    how: [
+      'Parti più piano di quanto ti dice l’adrenalina: il primo chilometro decide la gara.',
+      'Usa scarpe, maglia e colazione che pensi di usare anche alla mezza.',
+      'Dopo l’arrivo segna il tempo: da lì ricalcolo i tuoi ritmi.',
+    ],
+    mistakes: [
+      'Trattarla come la gara della vita e saltare il recupero dei giorni dopo.',
+      'Provare qualcosa di nuovo: scarpe, gel o colazione mai testati.',
+    ],
+    reduced: 'Corrila come un allenamento, senza guardare il tempo, o salta: non è obbligatoria.',
+    build: (p, ctx) => ({
+      subtitle: `${formatKm(p.km)} km al meglio che riesci`,
+      steps: [
+        warmUp(ctx, 15),
+        strides(ctx, 3),
+        segment(ctx, {
+          kind: 'work',
+          label: 'Gara',
+          zone: p.km <= 7 ? 'soglia' : 'mezza',
+          km: p.km,
+          shift: p.km <= 7 ? -5 : -10,
+          note: 'Il ritmo scritto è solo un riferimento: conta correrla in modo uniforme.',
+        }),
+        coolDown(ctx, 10),
+      ],
+    }),
+  },
+
   runwalk: {
     name: 'Corsa e cammino',
     hard: false,

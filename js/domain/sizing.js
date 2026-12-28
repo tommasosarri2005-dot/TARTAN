@@ -36,7 +36,7 @@ export function fitLong({ type, params }, km) {
 }
 
 /** Riduce di un gradino un lavoro veloce; `null` se è già al minimo. */
-function smaller(type, p) {
+export function smaller(type, p) {
   const warm = p.warm ?? 12;
   const cool = p.cool ?? 10;
   if (warm > 10) return { ...p, warm: 10, cool: Math.min(cool, 8) };

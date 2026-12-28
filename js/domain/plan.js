@@ -144,11 +144,18 @@ export function runnerLevel({ weeklyKm = 0, longestKm = 0 }, index) {
 
 const circular = (a, b) => Math.min((a - b + 7) % 7, (b - a + 7) % 7);
 
+/** I giorni in cui le gambe lavorano già: palestra e partite. */
+export const busyDays = ({ legDays = [], matchDays = [] }) => [
+  ...new Set([...legDays, ...matchDays]),
+];
+
 /**
  * Sceglie i giorni: il lungo nel giorno preferito, il lavoro veloce lontano dal lungo
- * e dalle gambe in palestra, le corse facili ben distanziate.
+ * da palestra e partite, le corse facili ben distanziate.
  */
-export function assignDays(count, { runDays = [], longDay = 6, legDays = [] }) {
+export function assignDays(count, profile) {
+  const { runDays = [], longDay = 6 } = profile;
+  const legDays = busyDays(profile);
   const preferred = new Set(runDays);
   const all = [0, 1, 2, 3, 4, 5, 6].filter((day) => day !== longDay);
   const qualityCost = (day) => {
@@ -459,9 +466,13 @@ export function keepHistory(previous, next) {
   const firstWeek = next.weeks[0].start;
   const newCycle = previous.raceDate < next.startDate;
   const from = newCycle ? weekStart(previous.raceDate) : '';
-  const past = previous.weeks.filter((w) => w.start >= from && w.start < firstWeek);
+  // Una seduta anticipata da un giorno che ora tocca al piano nuovo non va tenuta due volte.
+  const stays = (s) => s.status === 'done' || !(s.movedFrom >= next.startDate);
+  const past = previous.weeks
+    .filter((w) => w.start >= from && w.start < firstWeek)
+    .map((w) => ({ ...w, sessions: w.sessions.filter(stays) }));
   const current = previous.weeks.find((w) => w.start === firstWeek);
-  const done = current?.sessions.filter((s) => s.date < next.startDate) || [];
+  const done = current?.sessions.filter((s) => s.date < next.startDate && stays(s)) || [];
   next.weeks[0].sessions = [...done, ...next.weeks[0].sessions].sort(byDate);
   const own = next.weeks;
   next.weeks = [...past, ...own];
@@ -628,11 +639,12 @@ function planWarnings(plan, { profile, fitness, health, start }) {
       'Il tempo che ti sei dato è molto più veloce di quello che i test indicano oggi. I ritmi del piano restano quelli di oggi: se migliori, il prossimo test li aggiorna.',
     );
   }
+  const busy = busyDays(profile);
   const clash = plan.weeks.some((week) =>
-    week.sessions.some((s) => isLong(s.type) && profile.legDays?.includes(weekdayOf(s.date))),
+    week.sessions.some((s) => isLong(s.type) && busy.includes(weekdayOf(s.date))),
   );
   if (clash) {
-    warnings.push('Il lungo cade in un giorno di gambe in palestra: sposta uno dei due.');
+    warnings.push('Il lungo cade in un giorno di palestra o partita: sposta uno dei due.');
   }
   return warnings;
 }
@@ -693,7 +705,7 @@ export function scheduleTests({ profile, health, today }) {
   const nextFrom = (from) => {
     for (let i = 0; i < 7; i++) {
       const date = addDays(from, i);
-      if (preferred.includes(weekdayOf(date)) && !profile.legDays?.includes(weekdayOf(date))) {
+      if (preferred.includes(weekdayOf(date)) && !busyDays(profile).includes(weekdayOf(date))) {
         return date;
       }
     }

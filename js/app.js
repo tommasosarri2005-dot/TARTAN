@@ -3,6 +3,10 @@
  */
 import { deleteTrack, saveTrack } from './db.js';
 import { adaptPlan, lightenToday, restoreFull } from './domain/adapt.js';
+import { contextFor } from './domain/adjust.js';
+import { closeIfOver } from './domain/illness.js';
+import { applyBlocks, applyTunes, liftBlocks } from './domain/reschedule.js';
+import { pauseTests, restrictionOn } from './domain/restrictions.js';
 import { fitnessIndex, halfPrediction, trainingPaces } from './domain/fitness.js';
 import { generatePlan, generateRunWalk, keepHistory, scheduleTests } from './domain/plan.js';
 import { isSameRun, mergeRuns } from './domain/runs.js';
@@ -70,11 +74,28 @@ export function prediction() {
   return halfPrediction(index, currentProfile() || {});
 }
 
-/** Ricollega le corse alle sedute e corregge il piano. */
+/**
+ * Ricollega le corse alle sedute e corregge il piano: rimette tutto al suo posto, poi le gare
+ * di prova, i giorni occupati e infine dolore, malattia e carico.
+ */
+/** I giorni in cui risulta già una corsa. */
+export const runDates = () => new Set(state.runs.map((run) => run.date));
+
 export function refresh() {
-  if (state.plan) {
-    adaptPlan(state.plan, { runs: state.runs, today: today(), ctx: paceContext() });
+  const now = today();
+  const { plan, runs, episodes } = state;
+  for (const episode of episodes) {
+    if (episode.kind === 'illness') closeIfOver(episode, now);
   }
+  if (plan) {
+    const ctx = paceContext();
+    // Gare e giorni occupati si applicano sempre partendo dalle date originali.
+    liftBlocks(plan, now);
+    if (plan.kind === 'half') applyTunes(plan, state.tuneRaces, now, ctx);
+    applyBlocks(plan, state.blocks, now, runDates());
+    adaptPlan(plan, { runs, today: now, ctx, episodes });
+  }
+  pauseTests(state.testSessions, { episodes, today: now });
   save();
 }
 
@@ -268,12 +289,19 @@ export const allSessions = () => [
 
 export const findSession = (id) => allSessions().find((session) => session.id === id) || null;
 
+/** La seduta di oggi ancora da fare, se c'è. */
+export const todaySession = () =>
+  allSessions().find((session) => session.date === today() && session.status === 'todo') || null;
+
 export function skipSession(id, skipped = true) {
   const session = findSession(id);
   if (!session) return;
   session.status = skipped ? 'skipped' : 'todo';
   refresh();
 }
+
+/** I ritmi per una seduta, con le eventuali correzioni di oggi (caldo, vento). */
+export const sessionContext = (session) => contextFor(session, paceContext());
 
 export function lightenSession(id) {
   const session = findSession(id);
@@ -294,7 +322,15 @@ export function strengthWeek(monday) {
   const { plan, profile } = state;
   const week = plan?.weeks.find((w) => w.start === monday);
   if (!week) return [];
-  return strengthDays(week, { plan, profile, injured: health().injured });
+  const days = strengthDays(week, { plan, profile, injured: health().injured });
+  // Nei giorni in cui dolore o malattia fermano la corsa, si ferma anche la forza.
+  return days.filter((day) => !stopsRunning(day.date));
+}
+
+/** Il limite che in quella data ferma la corsa (o la riduce a corsa e cammino), se c'è. */
+export function stopsRunning(date) {
+  const limit = restrictionOn(date, { episodes: state.episodes, today: today() });
+  return limit && (limit.mode === 'norun' || limit.mode === 'runwalk') ? limit : null;
 }
 
 export const findStrengthDay = (date) =>
@@ -305,14 +341,6 @@ export function toggleStrength(date) {
   if (state.strength[date]) delete state.strength[date];
   else state.strength[date] = true;
   save();
-}
-
-/** Sposta un test a un altro giorno. */
-export function moveSession(id, date) {
-  const session = findSession(id);
-  if (!session) return;
-  session.date = date;
-  refresh();
 }
 
 export function shoeKm(shoe) {

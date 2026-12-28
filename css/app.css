@@ -1254,6 +1254,31 @@ dd {
   font-size: 13px;
   color: var(--text-muted);
 }
+.briefing {
+  display: grid;
+  gap: 8px;
+}
+.briefing .card {
+  margin-bottom: 0;
+  padding: 12px 16px;
+  border-radius: 18px;
+}
+.briefing p {
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.situations details.card {
+  margin-bottom: 0;
+}
+.situations summary {
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.situations details.is-stop {
+  border-left: 4px solid var(--danger);
+}
 
 /* ---------- Moduli ---------- */
 
@@ -1653,4 +1678,202 @@ summary:focus-visible {
 .view .coach h4 {
   margin: 10px 0 4px;
   font-size: 18px;
+}
+
+/* ---------- Il coach ---------- */
+
+.coach-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  margin-bottom: 16px;
+  border-left: 4px solid var(--accent);
+}
+.coach-card.tone-good {
+  border-left-color: var(--good);
+}
+.coach-card.tone-warn {
+  border-left-color: var(--warn);
+}
+.coach-card.tone-bad {
+  border-left-color: var(--danger);
+}
+.coach-card > span {
+  flex: 1;
+  min-width: 0;
+}
+.coach-card > span > * {
+  display: block;
+}
+.coach-card > span > span {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin-top: 2px;
+}
+.coach-card svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--text-muted);
+}
+
+/* Righe con un titolo e una spiegazione sotto. */
+.link-row.is-stacked {
+  text-align: left;
+}
+.sheet .link-row.is-stacked span:first-child,
+.link-row small {
+  display: block;
+}
+.sheet .link-row.is-stacked span:last-child {
+  text-align: left;
+}
+.link-row small {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 2px;
+}
+.settings-list > .card + .card,
+.session-list > .card + .session-row {
+  margin-top: 8px;
+}
+
+/* Domande: un segno colorato dice quanto prenderle sul serio. */
+.sheet .ask-row {
+  text-align: left;
+  border-left: 4px solid var(--good);
+}
+.sheet .ask-row.level-care {
+  border-left-color: var(--warn);
+}
+.sheet .ask-row.level-stop {
+  border-left-color: var(--danger);
+}
+.ask-row svg {
+  width: 18px;
+  height: 18px;
+}
+.search {
+  width: 100%;
+  min-height: 48px;
+  margin-bottom: 12px;
+}
+.chips.is-choice .chip {
+  background: var(--surface-raised);
+  font-size: 15px;
+}
+.chips.is-choice .chip.is-active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.sheet .chips.is-choice + .settings-list {
+  margin-top: 14px;
+}
+.scale.is-pain {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+/* La proposta di oggi. */
+.card.proposal p {
+  margin-top: 4px;
+}
+
+/* Il rientro a gradini. */
+.ladder {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.ladder li {
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--surface-raised);
+  color: var(--text-muted);
+  font-size: 14px;
+  border-left: 4px solid #4a4a55;
+}
+.ladder li.is-done {
+  border-left-color: var(--good);
+}
+.ladder li.is-now {
+  border-left-color: var(--accent);
+  color: var(--text);
+}
+.ladder li p {
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.day.is-blocked span {
+  text-decoration: line-through;
+  text-decoration-color: var(--warn);
+  text-decoration-thickness: 2px;
+}
+.link-row.is-stacked,
+.sheet .ask-row {
+  padding-block: 10px;
+}
+.ask-row span:first-child {
+  flex: 1;
+}
+.rest-card {
+  margin-bottom: 16px;
+  border-left: 4px solid var(--danger);
+}
+.rest-card h2 {
+  font-size: 26px;
+  font-weight: 800;
+}
+.rest-card p {
+  color: var(--text-muted);
+  margin: 6px 0 14px;
+}
+.focus-card {
+  margin-top: 12px;
+}
+.focus-card .bullets {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+/* Telefoni stretti: stessi contenuti, un filo più piccoli, senza uscire dalle caselle. */
+@media (max-width: 374px) {
+  .segmented button {
+    font-size: 12.5px;
+  }
+  .facts div {
+    padding: 10px 8px;
+  }
+  .facts b {
+    font-size: 16px;
+  }
+  .facts.is-big b {
+    font-size: 21px;
+  }
+  .run-text > span {
+    font-size: 12px;
+    white-space: normal;
+  }
+}
+@media (max-width: 339px) {
+  .segmented button {
+    font-size: 11px;
+    padding: 0;
+  }
+}
+.link-row > span + span:last-child {
+  flex: none;
+}
+.week-tips {
+  padding: 0 16px 8px 30px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.view.home .link-row + .coach-card {
+  margin-top: 10px;
 }

@@ -1,8 +1,19 @@
 /** La prima pagina: cosa fare oggi, la settimana, a che punto sei. */
-import { currentProfile, finishRunWalk, paceContext, strengthWeek } from '../app.js';
+import { openPain as openPains, openSickness, todayCheckin } from '../actions/health.js';
+import {
+  currentProfile,
+  finishRunWalk,
+  sessionContext,
+  stopsRunning,
+  strengthWeek,
+} from '../app.js';
+import { areaById } from '../data/body.js';
 import { GROUP_MARK } from '../data/group.js';
 import { ICONS } from '../data/icons.js';
 import { RACE_RISK_NOTE } from '../domain/adapt.js';
+import { weekFocus } from '../domain/focus.js';
+import { illnessById } from '../domain/illness.js';
+import { lastCheck } from '../domain/pain.js';
 import { PHASES, weekKm } from '../domain/plan.js';
 import { longestKm, totals } from '../domain/stats.js';
 import { buildWorkout } from '../domain/workouts.js';
@@ -18,11 +29,15 @@ import {
   formatPaceRange,
   relativeDay,
 } from '../utils/format.js';
+import { openCheckin } from './checkin.js';
+import { openCoach, currentStatus } from './coach-hub.js';
 import { exportBackup } from './backup.js';
 import { kindOf, pageHeader, recapSection, reviewOf, runRow, sessionRow } from './common.js';
 import { openGarminGuide } from './garmin.js';
+import { openIllness } from './illness.js';
 import { openLogRun } from './log-run.js';
 import { editProfile } from './onboarding.js';
+import { openPain } from './pain.js';
 import { openRacePlan } from './raceplan.js';
 import { openRun } from './run.js';
 import { openSession } from './session.js';
@@ -60,6 +75,30 @@ const notice = (body, button = '', tone = '') =>
 const dismiss = (attribute, label) => `<button ${attribute} aria-label="${label}">×</button>`;
 const action = (attribute, label) => `<button class="small-button" ${attribute}>${label}</button>`;
 
+/** "Come va?": per i dolori e le malattie aperti che non senti da almeno un giorno. */
+function followUps(now) {
+  const pains = openPains()
+    .filter((e) => !e.closed && lastCheck(e).date < now)
+    .map((e) =>
+      notice(
+        `<b>Come va: ${areaById(e.area).short}?</b> Dimmelo e aggiorno il rientro.`,
+        action(`data-pain-check="${e.id}"`, 'Aggiorna'),
+        'is-change',
+      ),
+    );
+  const sick = openSickness();
+  if (sick && !sick.recovered && sick.opened < now) {
+    pains.push(
+      notice(
+        `<b>${illnessById(sick.type).name}: come stai?</b> Appena stai bene preparo il rientro.`,
+        action('data-sick', 'Aggiorna'),
+        'is-change',
+      ),
+    );
+  }
+  return pains.join('');
+}
+
 /** Gli avvisi della prima pagina, in ordine di importanza. Ognuno restituisce '' se non serve. */
 const NOTICES = [
   () =>
@@ -71,11 +110,15 @@ const NOTICES = [
         )
       : '',
 
+  followUps,
+
   () => (state.plan?.raceRisk ? notice(RACE_RISK_NOTE, '', 'is-change') : ''),
 
   (now) => {
+    // Quello che è già scritto nel riquadro "Oggi non si corre" non va ripetuto.
+    const resting = stopsRunning(now)?.note;
     const news = (state.plan?.log || []).filter(
-      (entry) => !entry.seen && daysBetween(entry.date, now) <= 6,
+      (entry) => !entry.seen && entry.text !== resting && daysBetween(entry.date, now) <= 6,
     );
     if (!news.length) return '';
     const text = news
@@ -89,9 +132,11 @@ const NOTICES = [
     );
   },
 
-  () => {
+  (now) => {
     const warning = state.plan?.warnings?.[0];
-    return warning && !state.set.seenWarning
+    // A gara passata gli avvisi su quel piano non servono più.
+    const over = state.plan?.raceDate && state.plan.raceDate < now;
+    return warning && !over && !state.set.seenWarning
       ? notice(escapeHtml(warning), dismiss('data-seen-warning', 'Ho capito'))
       : '';
   },
@@ -129,7 +174,10 @@ const NOTICES = [
       'is-change',
     );
   },
+];
 
+/** Suggerimenti utili ma non urgenti: al massimo uno, e solo se c'è posto. */
+const HINTS = [
   () =>
     needsGarminHint()
       ? notice(
@@ -147,16 +195,23 @@ const NOTICES = [
       : '',
 ];
 
-const notices = (now) => NOTICES.map((build) => build(now)).join('');
+function notices(now) {
+  const main = NOTICES.map((build) => build(now)).filter(Boolean);
+  const hint = HINTS.map((build) => build()).find(Boolean);
+  // Con due avvisi veri la prossima seduta non deve scivolare ancora più giù.
+  if (hint && main.length < 2) main.push(hint);
+  return main.join('');
+}
 
 /** Il bilancio sta in prima pagina nei primi giorni della settimana (lunedì–mercoledì). */
 const lastWeekSection = (now) => (weekdayOf(now) <= 2 ? recapSection(now) : '');
 
 /** La scheda grande: la prossima cosa da fare. */
 function featured(session, now) {
-  const workout = buildWorkout(session, paceContext());
+  const ctx = sessionContext(session);
+  const workout = buildWorkout(session, ctx);
   const zone = { easy: 'facile', long: 'facile', race: 'mezza' }[kindOf(session.type)];
-  const pace = zone && paceContext().zones?.[zone];
+  const pace = zone && ctx.zones?.[zone];
   const isTest = session.type.startsWith('test_');
   const when = session.date < now ? 'Da fare' : relativeDay(session.date, now);
   // Se il titolo dice solo la durata (che è già sotto), meglio il consiglio principale.
@@ -172,6 +227,41 @@ function featured(session, now) {
     </div>
     <button class="start-button" data-session="${session.id}">${isTest ? 'Come si fa il test' : 'Apri la scheda'} ${ICONS.arrow}</button>
   </article>`;
+}
+
+/** Al posto della prossima seduta, quando oggi non si corre. */
+function restCard(stop) {
+  return `<article class="card rest-card">
+    <h2>Oggi non si corre</h2>
+    <p>${escapeHtml(stop.note)}</p>
+    <button class="button is-primary" data-coach>Aggiorna come stai</button>
+  </article>`;
+}
+
+/** La cosa in grande: il riposo se serve, altrimenti la prossima seduta. */
+function headline(next, now) {
+  const stop = stopsRunning(now);
+  // Il giorno della gara la scheda resta: la decisione è tua, con il medico.
+  if (stop && !(next?.type === 'race' && next.date === now)) return restCard(stop);
+  return next ? featured(next, now) : '';
+}
+
+/** La domanda del giorno: solo se oggi c'è da correre e non hai ancora risposto. */
+function checkinLink(session, now) {
+  if (session?.date !== now || todayCheckin()) return '';
+  return `<button class="link-row" data-checkin="${session.id}">Come stai oggi?<span>adatto la seduta</span></button>`;
+}
+
+/** La porta del coach: il suo giudizio del momento, o l'invito a chiedere. */
+function coachCard() {
+  const status = currentStatus();
+  const title = status ? status.title : 'Il coach';
+  const text = status
+    ? status.items[0].title
+    : 'Dolori, malanni, imprevisti, domande: dimmi cosa succede.';
+  return `<button class="card coach-card tone-${status?.tone || 'info'}" data-coach>
+    <span><b>${escapeHtml(title)}</b><span>${escapeHtml(text)}</span></span>${ICONS.chevron}
+  </button>`;
 }
 
 function phaseLabel(week) {
@@ -205,6 +295,17 @@ function goalCard(now) {
     ${trackProgress(longest, `di 21,1 km nelle gambe`)}
     <div class="goal-line"><span>${line}</span><small>${week ? phaseLabel(week) : ''}</small></div>
   </section>`;
+}
+
+/** Due o tre cose da tenere a mente questa settimana. */
+function focusCard(now) {
+  const week = state.plan?.weeks.find((w) => w.start === weekStart(now));
+  // Con la corsa sospesa parlare di lungo e ritmi sarebbe fuori luogo.
+  if (stopsRunning(now)) return '';
+  const tips = weekFocus({ week, raceDate: state.plan?.raceDate, today: now });
+  if (!tips.length) return '';
+  return `<section class="card focus-card"><b>Questa settimana conta</b>
+    <ul class="bullets">${tips.map((tip) => `<li>${tip}</li>`).join('')}</ul></section>`;
 }
 
 function weekSection(now) {
@@ -263,10 +364,13 @@ export const homeView = {
       ${pageHeader('TARTAN', `${GROUP_MARK}<span>${formatLongDay(now)}</span>`, `<button class="icon-button" data-settings aria-label="Impostazioni">${ICONS.settings}</button>`)}
       ${notices(now)}
       ${tests}
-      ${next ? featured(next, now) : ''}
+      ${headline(next, now)}
+      ${checkinLink(next, now)}
       ${raceLink(now)}
+      ${coachCard()}
       ${goalCard(now)}
       ${weekSection(now)}
+      ${focusCard(now)}
       <button class="button add-run" data-add>${ICONS.plus} Aggiungi una corsa</button>
       ${lastWeekSection(now)}
       ${lastRunSection()}
@@ -279,6 +383,10 @@ export const homeView = {
     onClick('[data-settings]', openSettings, view);
     onClick('[data-strength]', ({ dataset }) => openStrength(dataset.strength), view);
     onClick('[data-race]', openRacePlan, view);
+    onClick('[data-checkin]', ({ dataset }) => openCheckin(dataset.checkin), view);
+    onClick('[data-coach]', openCoach, view);
+    onClick('[data-pain-check]', ({ dataset }) => openPain({ episodeId: dataset.painCheck }), view);
+    onClick('[data-sick]', openIllness, view);
     onClick(
       '[data-garmin]',
       () => {

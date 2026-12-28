@@ -49,6 +49,8 @@ function blankDraft() {
     runDays: [1, 3, 6],
     longDay: 6,
     legDays: [],
+    matchDays: [],
+    hrMeds: false,
   };
 }
 
@@ -74,6 +76,8 @@ function draftFromState() {
     runDays: [...p.runDays],
     longDay: p.longDay,
     legDays: [...p.legDays],
+    matchDays: [...(p.matchDays || [])],
+    hrMeds: Boolean(p.hrMeds),
   };
 }
 
@@ -116,6 +120,7 @@ const SCREENS = {
       ${field('Frequenza massima', textInput('hrMax', { value: draft.hrMax, mode: 'numeric', placeholder: 'se la sai' }), 'hrMax')}
     </div>
     <p class="hint">La frequenza massima lasciala vuota se non l’hai misurata: la stimo dall’età.</p>
+    <button type="button" class="check-row" data-meds aria-pressed="${draft.hrMeds}"><span>Prendo farmaci che cambiano il battito (per esempio betabloccanti)</span><i>${ICONS.check}</i></button>
     <div class="form-grid is-two">
       ${field('Altezza (cm)', textInput('height', { value: draft.height, mode: 'numeric', placeholder: 'facoltativa' }), 'height')}
       ${field('Peso (kg)', textInput('weight', { value: draft.weight, mode: 'decimal', placeholder: 'facoltativo' }), 'weight')}
@@ -169,7 +174,8 @@ const SCREENS = {
     ${field('Giorni di corsa', `<div class="chips is-days">${WEEKDAYS.map((d, i) => choice('day', i, d, draft.runDays.includes(i))).join('')}</div>`)}
     ${field('Giorno del lungo', `<div class="chips is-days">${WEEKDAYS.map((d, i) => (draft.runDays.includes(i) ? choice('long', i, d, draft.longDay === i) : '')).join('')}</div>`)}
     ${field('Giorni di gambe in palestra (se li fai)', `<div class="chips is-days">${WEEKDAYS.map((d, i) => choice('leg', i, d, draft.legDays.includes(i))).join('')}</div>`)}
-    <p class="hint">Il giorno dopo le gambe non metto né il lungo né lavori veloci.</p>`,
+    ${field('Partite o altri sport di corsa (calcio, padel, tennis, basket…)', `<div class="chips is-days">${WEEKDAYS.map((d, i) => choice('match', i, d, draft.matchDays.includes(i))).join('')}</div>`)}
+    <p class="hint">Il giorno dopo palestra o partita evito il lungo e i lavori veloci.</p>`,
 
   summary: () => {
     const health = evaluateHealth({ answers: draft.answers, cleared: state.health.cleared });
@@ -301,6 +307,8 @@ function profileFromDraft() {
     runDays: [...draft.runDays].sort((a, b) => a - b),
     longDay: draft.longDay,
     legDays: [...draft.legDays].sort((a, b) => a - b),
+    matchDays: [...draft.matchDays].sort((a, b) => a - b),
+    hrMeds: draft.hrMeds,
     goal: {
       date: draft.goalDate,
       aim: draft.aim,
@@ -316,10 +324,26 @@ function recentRace() {
   return { date: today(), meters: Math.round(distance * 1000), sec: seconds };
 }
 
+/** Il profilo ridotto a quello che conta per il piano, sempre nello stesso ordine. */
+const PLAN_FIELDS = [
+  'age',
+  'weeklyRuns',
+  'weeklyKm',
+  'longestKm',
+  'canRun30',
+  'days',
+  'runDays',
+  'longDay',
+  'legDays',
+  'goal',
+];
+
 /** Le risposte che, se cambiano, obbligano a riscrivere il piano. */
 const planKey = (profile, answers) =>
   JSON.stringify([
-    { ...profile, name: '', hrMax: null, height: null, weight: null },
+    PLAN_FIELDS.map((key) => profile[key] ?? null),
+    // Un profilo salvato prima non aveva le partite: non è un cambiamento.
+    profile.matchDays || [],
     bodyCare(profile),
     Object.keys(answers)
       .filter((key) => answers[key])
@@ -382,6 +406,9 @@ function go(delta) {
   scrollToTop();
 }
 
+const toggled = (list, value) =>
+  list.includes(value) ? list.filter((x) => x !== value) : [...list, value];
+
 /** Le scelte a pastiglia: ogni tocco aggiorna la bozza e ridisegna senza perdere il punto. */
 const CHOICES = {
   can: (d) => {
@@ -406,10 +433,10 @@ const CHOICES = {
     draft.longDay = Number(d.long);
   },
   leg: (d) => {
-    const day = Number(d.leg);
-    draft.legDays = draft.legDays.includes(day)
-      ? draft.legDays.filter((x) => x !== day)
-      : [...draft.legDays, day];
+    draft.legDays = toggled(draft.legDays, Number(d.leg));
+  },
+  match: (d) => {
+    draft.matchDays = toggled(draft.matchDays, Number(d.match));
   },
 };
 
@@ -457,6 +484,14 @@ function bind(name, view) {
     view,
   );
   onClick('[data-restore]', pickBackup, view);
+  onClick(
+    '[data-meds]',
+    (button) => {
+      draft.hrMeds = !draft.hrMeds;
+      button.setAttribute('aria-pressed', String(draft.hrMeds));
+    },
+    view,
+  );
   onClick(
     '[data-health]',
     (button) => {

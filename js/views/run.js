@@ -17,6 +17,7 @@ import {
 } from '../utils/format.js';
 import { coachBox, reviewOf } from './common.js';
 import { bindFeeling, feelingFields, readShoe, shoeField } from './forms.js';
+import { offerPainFollowUp } from './pain.js';
 
 const sheet = () => $('#sheet');
 
@@ -144,7 +145,7 @@ function openEdit(run) {
     () => {
       updateRun(run.id, { ...read(), shoeId: readShoe(sheet()) });
       render();
-      openRun(run.id);
+      if (!offerPainFollowUp(run, () => openRun(run.id))) openRun(run.id);
     },
     sheet(),
   );

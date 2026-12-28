@@ -212,12 +212,15 @@ export function strengthDays(week, { profile, injured, plan }) {
   return dates.map((date) => ({ date, stage, addon, deload: Boolean(week.deload) }));
 }
 
+const JUMPS = /salt|balz/i;
+
 /**
  * La seduta di un giorno di forza.
  * @param {{stage: string, addon: boolean, deload: boolean}} day
- * @param {{place?: 'gym'|'home', gentle?: boolean}} options `gentle`: in attesa del via libera del medico
+ * @param {{place?: 'gym'|'home', gentle?: boolean, noJumps?: boolean}} options
+ *   `gentle`: in attesa del via libera del medico; `noJumps`: c'è un dolore aperto
  */
-export function strengthSession(day, { place = 'gym', gentle = false } = {}) {
+export function strengthSession(day, { place = 'gym', gentle = false, noJumps = false } = {}) {
   const stage = STAGES[day.stage];
   const notes = [];
   if (day.addon) {
@@ -232,6 +235,9 @@ export function strengthSession(day, { place = 'gym', gentle = false } = {}) {
       'Finché il medico non ti ha dato l’ok: a corpo libero, con calma, senza trattenere il respiro.',
     );
   }
+  if (noJumps) {
+    notes.push('Con un dolore aperto ho tolto i salti. Se un esercizio lo risveglia, saltalo.');
+  }
   const content = day.addon && !gentle ? ADDON : stage[gentle || place === 'home' ? 'home' : 'gym'];
   const gentleStage = gentle ? STAGES.foundation.home : null;
   const { minutes, exercises } = gentleStage || content;
@@ -241,7 +247,7 @@ export function strengthSession(day, { place = 'gym', gentle = false } = {}) {
       ? 'Polpacci, rimbalzo e fianchi: quello che la corsa chiede e che spesso in palestra manca.'
       : stage.goal,
     minutes,
-    exercises,
+    exercises: noJumps ? exercises.filter((e) => !JUMPS.test(e.name)) : exercises,
     notes,
   };
 }

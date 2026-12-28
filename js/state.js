@@ -17,6 +17,14 @@ export function createEmptyState() {
     raceChecks: {},
     /** Litri persi in un'ora di corsa, se misurati. */
     sweatRate: null,
+    /** "Come stai oggi?": le risposte, giorno per giorno. */
+    checkins: {},
+    /** Dolori e malattie, aperti e passati. */
+    episodes: [],
+    /** Periodi in cui non puoi correre. */
+    blocks: [],
+    /** Gare di prova prima della mezza. */
+    tuneRaces: [],
     set: { demo: false, since: Date.now(), certificate: false, lastBackup: 0, seenWarning: 0 },
   };
 }
@@ -27,11 +35,12 @@ export function withDefaults(saved) {
   result.health = { ...empty.health, ...result.health };
   result.tests = { ...empty.tests, ...result.tests };
   result.set = { ...empty.set, ...result.set };
-  for (const key of ['runs', 'shoes', 'testSessions']) {
+  for (const key of ['runs', 'shoes', 'testSessions', 'episodes', 'blocks', 'tuneRaces']) {
     if (!Array.isArray(result[key])) result[key] = [];
   }
   result.strength = { ...result.strength };
   result.raceChecks = { ...result.raceChecks };
+  result.checkins = { ...result.checkins };
   return result;
 }
 
