@@ -2,7 +2,7 @@
  * Fa funzionare l'app senza rete e la tiene aggiornata. A ogni pubblicazione va aumentato
  * VERSION, qui e in js/config.js; un file nuovo va aggiunto all'elenco (lo controlla `npm test`).
  */
-const VERSION = 4;
+const VERSION = 5;
 const CACHE_NAME = `tartan-v${VERSION}`;
 const PAGE = './index.html';
 
@@ -12,6 +12,7 @@ const FILES = [
   './barlow-700.woff2',
   './barlow-800.woff2',
   './css/app.css',
+  './css/calendar.css',
   './css/base.css',
   './css/components.css',
   './css/layout.css',
@@ -45,6 +46,7 @@ const FILES = [
   './js/domain/adapt.js',
   './js/domain/adjust.js',
   './js/domain/briefing.js',
+  './js/domain/calendar.js',
   './js/domain/checkin.js',
   './js/domain/coach.js',
   './js/domain/context.js',
@@ -88,6 +90,7 @@ const FILES = [
   './js/views/agenda.js',
   './js/views/ask.js',
   './js/views/backup.js',
+  './js/views/calendar-grid.js',
   './js/views/calendar.js',
   './js/views/checkin.js',
   './js/views/chips.js',

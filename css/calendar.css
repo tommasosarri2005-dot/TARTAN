@@ -1,0 +1,361 @@
+/* ---------- Calendario: un colore per ogni tipo di allenamento ---------- */
+
+/* Pieno = fatto, sfumato = in programma. */
+.fam-easy {
+  --fam: #1baf7a;
+  --fam-soft: rgba(27, 175, 122, 0.22);
+  --fam-mid: rgba(27, 175, 122, 0.55);
+}
+.fam-long {
+  --fam: #ff5b2e;
+  --fam-soft: rgba(255, 91, 46, 0.22);
+  --fam-mid: rgba(255, 91, 46, 0.55);
+}
+.fam-fast {
+  --fam: #9d7cf5;
+  --fam-soft: rgba(157, 124, 245, 0.24);
+  --fam-mid: rgba(157, 124, 245, 0.55);
+}
+.fam-tempo {
+  --fam: #ffc53d;
+  --fam-soft: rgba(255, 197, 61, 0.2);
+  --fam-mid: rgba(255, 197, 61, 0.55);
+}
+.fam-test {
+  --fam: #56c8f5;
+  --fam-soft: rgba(86, 200, 245, 0.22);
+  --fam-mid: rgba(86, 200, 245, 0.55);
+}
+.fam-race {
+  --fam: #f5f5f6;
+  --fam-soft: rgba(245, 245, 246, 0.2);
+  --fam-mid: rgba(245, 245, 246, 0.55);
+}
+.fam-free {
+  --fam: #8c8c96;
+  --fam-soft: rgba(140, 140, 150, 0.24);
+  --fam-mid: rgba(140, 140, 150, 0.55);
+}
+
+.calendar .segmented {
+  margin-bottom: 14px;
+}
+
+.period-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.period-nav b {
+  font-size: clamp(16px, 5.3vw, 20px);
+  font-weight: 800;
+  text-align: center;
+  text-transform: capitalize;
+}
+.period-nav .icon-button {
+  flex: none;
+}
+.period-nav .icon-button:disabled {
+  opacity: 0.25;
+}
+
+/* ---------- Mese ---------- */
+
+.cal-week,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  text-align: center;
+}
+.cal-week {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.cal-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: var(--surface);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.cal-day.is-blank {
+  background: none;
+}
+.cal-day small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 12px;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-muted);
+}
+.cal-day small svg {
+  width: 11px;
+  height: 11px;
+}
+.cal-day.is-done {
+  background: var(--fam);
+  color: var(--on-tint);
+}
+.cal-day.is-done small {
+  color: var(--on-tint);
+}
+.cal-day.is-plan {
+  background: var(--fam-soft);
+  box-shadow: inset 0 0 0 1.5px var(--fam-mid);
+}
+.cal-day.is-plan small {
+  color: var(--fam);
+}
+.cal-day.is-off {
+  border: 1.5px dashed var(--fam-mid);
+  color: var(--text-muted);
+}
+.cal-day.is-today {
+  box-shadow: inset 0 0 0 2px var(--text);
+}
+.cal-day.is-done.is-today {
+  box-shadow:
+    inset 0 0 0 2px var(--on-tint),
+    inset 0 0 0 4px var(--text);
+}
+.cal-day.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.cal-day.is-blocked span {
+  text-decoration: line-through;
+  text-decoration-color: var(--warn);
+  text-decoration-thickness: 2px;
+}
+
+/* Due o tre mesi insieme: le stesse caselle, più basse. */
+.cal-month + .cal-month {
+  margin-top: 18px;
+}
+.cal-month h3 {
+  font-size: 15px;
+  font-weight: 800;
+  text-transform: capitalize;
+  margin-bottom: 6px;
+}
+.cal-month .cal-week {
+  margin-bottom: 4px;
+}
+.cal-month .cal-grid {
+  gap: 4px;
+}
+.cal-month .cal-day {
+  aspect-ratio: auto;
+  height: 38px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.cal-month .cal-day small {
+  height: 11px;
+  font-size: 9px;
+}
+.cal-month .cal-day small svg {
+  width: 9px;
+  height: 9px;
+}
+
+/* ---------- Anno ---------- */
+
+.year-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+  text-align: center;
+}
+.year-stats div {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 12px 6px;
+}
+.year-stats b {
+  display: block;
+  font-size: 26px;
+  color: var(--accent);
+}
+.year-stats b.is-month {
+  text-transform: capitalize;
+}
+.year-stats span {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.year-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.year-month {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 10px 9px;
+  text-align: left;
+}
+.year-month-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 7px;
+}
+.year-month-header b {
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: capitalize;
+}
+.year-month-header em {
+  font-style: normal;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+.year-month-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2.5px;
+}
+.year-month-days i {
+  aspect-ratio: 1;
+  border-radius: 2.5px;
+  background: #26262d;
+}
+.year-month-days i.is-blank {
+  background: none;
+}
+.year-month-days i.is-done {
+  background: var(--fam);
+}
+.year-month-days i.is-plan {
+  background: var(--fam-mid);
+}
+.year-month-days i.is-off {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--fam-mid);
+}
+.year-month-days i.is-today {
+  outline: 1.5px solid var(--text);
+}
+
+/* ---------- Legenda e spiegazione ---------- */
+
+.cal-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cal-legend i,
+.cal-types i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+  background: var(--fam);
+  color: var(--on-tint);
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 800;
+}
+.cal-legend svg {
+  width: 14px;
+  height: 14px;
+}
+.cal-key {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.cal-help {
+  display: block;
+  min-height: 40px;
+  margin: 2px auto 0;
+  font-size: 13px;
+  color: var(--accent-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cal-types {
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+  display: grid;
+  gap: 12px;
+}
+.cal-types li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.cal-types i {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+.cal-types li > span {
+  min-width: 0;
+}
+.cal-types b {
+  display: block;
+  color: var(--text);
+  font-size: 15px;
+}
+
+/* ---------- Passaggi fra periodi ---------- */
+
+.cal-body.slide-from-right {
+  animation: slide-from-right 0.25s ease;
+}
+.cal-body.slide-from-left {
+  animation: slide-from-left 0.25s ease;
+}
+.cal-body.zoom-in {
+  animation: zoom-in 0.25s ease;
+}
+.cal-body.zoom-out {
+  animation: zoom-out 0.25s ease;
+}
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+@keyframes zoom-out {
+  from {
+    opacity: 0;
+    transform: scale(1.06);
+  }
+}

@@ -343,7 +343,10 @@
   margin-bottom: 16px;
 }
 .segmented button {
-  flex: 1;
+  /* larghe quanto la parola, poi si dividono lo spazio che avanza */
+  flex: 1 1 auto;
+  min-width: min-content;
+  padding: 4px 6px;
   min-height: 40px;
   border-radius: 10px;
   font-weight: 700;
