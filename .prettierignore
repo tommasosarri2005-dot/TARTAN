@@ -1,0 +1,5 @@
+package-lock.json
+index.html
+*.md
+node_modules/
+tests/fixtures/

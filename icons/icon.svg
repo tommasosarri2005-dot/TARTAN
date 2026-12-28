@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Icona Tartan: un cronometro" style="display:block">
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A6B"></stop><stop offset=".45" stop-color="#FF5B2E"></stop><stop offset="1" stop-color="#D93A10"></stop></linearGradient>
+<linearGradient id="dk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4A4C55"></stop><stop offset=".4" stop-color="#1E1F25"></stop><stop offset="1" stop-color="#0C0C10"></stop></linearGradient>
+<linearGradient id="sv" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"></stop><stop offset="1" stop-color="#AEB4C2"></stop></linearGradient>
+<filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="6" dy="12" stdDeviation="12" flood-color="#000000" flood-opacity=".45"></feDropShadow></filter>
+<path id="t1" d="M190 282 A66 66 0 0 1 322 282"></path>
+<path id="t2" d="M174 282 A82 82 0 0 0 338 282"></path>
+</defs>
+<rect width="512" height="512" fill="url(#bg)"></rect>
+<path d="M366 172 L900 706 L680 926 L146 392 Z" fill="#000000" opacity=".13"></path>
+<g filter="url(#sh)"><rect x="232" y="84" width="48" height="60" fill="#1E1F25"></rect><rect x="208" y="54" width="96" height="44" rx="14" fill="url(#dk)"></rect><rect x="346" y="126" width="44" height="52" rx="12" transform="rotate(45 368 152)" fill="#1E1F25"></rect><circle cx="256" cy="282" r="156" fill="url(#dk)"></circle></g>
+<circle cx="256" cy="282" r="154" fill="none" stroke="#FFFFFF" stroke-opacity=".16" stroke-width="2"></circle>
+<path d="M256.0 149.0 A133 133 0 1 1 147.1 358.3" fill="none" stroke="#FF5B2E" stroke-width="15" stroke-linecap="round"></path>
+<path d="M256.0 178.0L256.0 166.0M267.4 173.6L268.1 166.6M278.7 175.4L280.1 168.5M289.7 178.3L291.8 171.7M300.3 182.4L303.2 176.0M308.0 191.9L314.0 181.5M320.1 193.8L324.2 188.2M328.9 201.0L333.6 195.8M337.0 209.1L342.2 204.4M344.2 217.9L349.8 213.8M346.1 230.0L356.5 224.0M355.6 237.7L362.0 234.8M359.7 248.3L366.3 246.2M362.6 259.3L369.5 257.9M364.4 270.6L371.4 269.9M360.0 282.0L372.0 282.0M364.4 293.4L371.4 294.1M362.6 304.7L369.5 306.1M359.7 315.7L366.3 317.8M355.6 326.3L362.0 329.2M346.1 334.0L356.5 340.0M344.2 346.1L349.8 350.2M337.0 354.9L342.2 359.6M328.9 363.0L333.6 368.2M320.1 370.2L324.2 375.8M308.0 372.1L314.0 382.5M300.3 381.6L303.2 388.0M289.7 385.7L291.8 392.3M278.7 388.6L280.1 395.5M267.4 390.4L268.1 397.4M256.0 386.0L256.0 398.0M244.6 390.4L243.9 397.4M233.3 388.6L231.9 395.5M222.3 385.7L220.2 392.3M211.7 381.6L208.8 388.0M204.0 372.1L198.0 382.5M191.9 370.2L187.8 375.8M183.1 363.0L178.4 368.2M175.0 354.9L169.8 359.6M167.8 346.1L162.2 350.2M165.9 334.0L155.5 340.0M156.4 326.3L150.0 329.2M152.3 315.7L145.7 317.8M149.4 304.7L142.5 306.1M147.6 293.4L140.6 294.1M152.0 282.0L140.0 282.0M147.6 270.6L140.6 269.9M149.4 259.3L142.5 257.9M152.3 248.3L145.7 246.2M156.4 237.7L150.0 234.8M165.9 230.0L155.5 224.0M167.8 217.9L162.2 213.8M175.0 209.1L169.8 204.4M183.1 201.0L178.4 195.8M191.9 193.8L187.8 188.2M204.0 191.9L198.0 181.5M211.7 182.4L208.8 176.0M222.3 178.3L220.2 171.7M233.3 175.4L231.9 168.5M244.6 173.6L243.9 166.6" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="3"></path>
+<path d="M280.6 264.8 L174.1 339.4" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round"></path>
+<circle cx="256" cy="282" r="24" fill="url(#sv)"></circle><circle cx="256" cy="282" r="8" fill="#101116"></circle>
+<text x="256" y="238" font-family="Barlow, sans-serif" font-weight="800" font-size="31" letter-spacing="2" fill="#FF6A3D" text-anchor="middle">TARTAN</text>
+</svg>
