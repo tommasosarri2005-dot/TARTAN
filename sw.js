@@ -2,7 +2,7 @@
  * Fa funzionare l'app senza rete e la tiene aggiornata. A ogni pubblicazione va aumentato
  * VERSION, qui e in js/config.js; un file nuovo va aggiunto all'elenco (lo controlla `npm test`).
  */
-const VERSION = 5;
+const VERSION = 6;
 const CACHE_NAME = `tartan-v${VERSION}`;
 const PAGE = './index.html';
 
@@ -16,10 +16,13 @@ const FILES = [
   './css/base.css',
   './css/components.css',
   './css/layout.css',
+  './css/intro.css',
   './icons/icon.svg',
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
+  './intro/intro.mp4',
+  './intro/poster.jpg',
   './js/actions/calendar.js',
   './js/actions/health.js',
   './js/app.js',
@@ -77,10 +80,12 @@ const FILES = [
   './js/import/xml.js',
   './js/import/zip.js',
   './js/main.js',
+  './js/opening-check.js',
   './js/state.js',
   './js/ui/charts.js',
   './js/ui/dom.js',
   './js/ui/graphics.js',
+  './js/ui/intro.js',
   './js/ui/router.js',
   './js/ui/sheet.js',
   './js/ui/toast.js',
@@ -133,11 +138,30 @@ async function activate() {
   await self.clients.claim();
 }
 
+/** Safari chiede i video a pezzi ("Range") e vuole indietro proprio quel pezzo. */
+async function cutRange(response, range) {
+  const file = await response.blob();
+  const [, from, to] = /bytes=(\d*)-(\d*)/.exec(range) || [];
+  const start = from ? Number(from) : Math.max(0, file.size - Number(to));
+  const end = from && to ? Math.min(Number(to), file.size - 1) : file.size - 1;
+  return new Response(file.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'Content-Type': response.headers.get('Content-Type') || 'video/mp4',
+      'Content-Range': `bytes ${start}-${end}/${file.size}`,
+      'Content-Length': String(end - start + 1),
+      'Accept-Ranges': 'bytes',
+    },
+  });
+}
+
 async function respond(event) {
   const { request } = event;
   const cache = await caches.open(CACHE_NAME);
   const isPage = request.mode === 'navigate';
   const saved = await cache.match(isPage ? PAGE : request, { ignoreSearch: true });
+  const range = request.headers.get('Range');
+  if (saved && range) return cutRange(saved, range);
   if (saved) return saved;
   // IRON vive sullo stesso sito e, aggiornandosi, cancella anche questa memoria: la si ricrea.
   if (isPage) event.waitUntil(fill().catch(() => {}));

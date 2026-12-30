@@ -153,6 +153,7 @@ export function openSettings() {
     ${isInstalled() || globalThis.claude ? '' : '<p class="hint">Sull’iPhone: apri Tartan in Safari, tocca Condividi e poi “Aggiungi alla schermata Home”.</p>'}
     <p class="hint">I dati restano su questo telefono e non vengono inviati a nessuno. Fai un backup ogni tanto.</p>
     <p class="hint">Tartan dà indicazioni generali di allenamento: non è un medico e non fa diagnosi.</p>
+    <p class="hint">Animazione di apertura: scarpe 3D “Running Shoes 01” di punkduck, <a href="https://creativecommons.org/licenses/by/3.0/deed.it" target="_blank" rel="noopener">licenza CC BY 3.0</a>, ricolorate.</p>
     <p class="app-version">TARTAN ${APP_VERSION}<br>${GROUP_MARK}</p>`);
   scrollSheetToTop();
   const actions = {

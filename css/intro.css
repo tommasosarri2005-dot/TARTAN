@@ -1,0 +1,43 @@
+/* Animazione di apertura */
+
+#intro {
+  display: none;
+}
+html.is-opening:not(.is-entering),
+html.is-opening:not(.is-entering) body {
+  background: #ff6a36;
+}
+/* finché c'è l'apertura, il menu resta dietro */
+.is-opening #intro {
+  position: fixed;
+  inset: 0;
+  bottom: auto;
+  z-index: 100;
+  display: block;
+  height: var(--app-height, 100%);
+  background: #ff6a36 url(../intro/poster.jpg) center / cover;
+  transition: opacity 0.36s ease-out;
+}
+.is-opening.is-entering #intro {
+  opacity: 0;
+  pointer-events: none;
+}
+/* la Home vera arriva leggermente in avanti, come uscendo dal quadrante */
+.is-opening.is-entering #app {
+  animation: app-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes app-in {
+  from {
+    transform: scale(0.94);
+  }
+}
+#intro video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+}
+#intro video.is-visible {
+  opacity: 1;
+}

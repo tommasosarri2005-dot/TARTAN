@@ -28,6 +28,12 @@ di dati risponde sempre allo stesso modo.
 3. Apri Tartan dall’icona e **solo allora** inserisci i tuoi dati: Safari e l’icona tengono memorie
    separate.
 
+## Apertura
+
+All'avvio parte un'animazione di 3 secondi (`intro/intro.mp4`): il cronometro va al polso, il
+corridore corre, guarda l'orologio e dal quadrante si entra nella Home. Un tocco la salta. Non parte
+se la pagina viene solo ricaricata, su schermi non a forma di telefono o con le animazioni ridotte.
+
 ## Garmin
 
 Le corse entrano con un file (`.FIT`, `.GPX`, `.TCX`, `.ZIP` o `.CSV`) scaricato da
@@ -55,3 +61,9 @@ npm run lint
 ```
 
 A ogni pubblicazione va aumentata la versione in `sw.js` e `js/config.js`.
+
+## Crediti
+
+La persona nell'animazione di apertura è fatta con [MakeHuman / MPFB](https://static.makehumancommunity.org/) e Blender;
+gli elementi di partenza di MakeHuman sono CC0. Le scarpe sono “Running Shoes 01” di punkduck, licenza
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/), ricolorate e senza le scritte originali.

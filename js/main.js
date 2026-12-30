@@ -1,6 +1,7 @@
 /** Avvio dell'app. */
 import { refresh } from './app.js';
 import { onSaveError, state } from './state.js';
+import { playIntro } from './ui/intro.js';
 import { registerViews, render } from './ui/router.js';
 import { toast } from './ui/toast.js';
 import { watchViewport } from './ui/viewport.js';
@@ -15,6 +16,7 @@ onSaveError(() =>
   toast('Non riesco a salvare: memoria piena o bloccata. Fai un backup dalle impostazioni'),
 );
 watchViewport();
+playIntro();
 registerViews(
   { home: homeView, calendar: calendarView, stats: statisticsView, plans: plansView },
   onboardingView,

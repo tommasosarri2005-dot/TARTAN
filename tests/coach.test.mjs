@@ -180,9 +180,9 @@ test('le date hanno l’articolo giusto', () => {
 test('il service worker mette da parte tutti i file dell’app', () => {
   const root = new URL('..', import.meta.url).pathname;
   const worker = readFileSync(join(root, 'sw.js'), 'utf8');
-  for (const folder of ['js', 'css', 'icons']) {
+  for (const folder of ['js', 'css', 'icons', 'intro']) {
     for (const file of readdirSync(join(root, folder), { recursive: true })) {
-      if (!/\.(js|css|png|svg)$/.test(file)) continue;
+      if (!/\.(js|css|png|svg|jpg|mp4)$/.test(file)) continue;
       assert.ok(worker.includes(`'./${folder}/${file}'`), `manca ${folder}/${file}`);
     }
   }

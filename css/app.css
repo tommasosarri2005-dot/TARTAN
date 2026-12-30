@@ -20,6 +20,9 @@
   color: var(--text-muted);
   margin: 10px 4px 0;
 }
+.hint a {
+  color: inherit;
+}
 .footnote {
   font-size: 12px;
   line-height: 1.45;
